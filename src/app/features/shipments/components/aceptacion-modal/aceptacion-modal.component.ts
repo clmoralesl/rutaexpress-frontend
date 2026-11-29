@@ -25,6 +25,7 @@ import {
   Envio,
   EnviosService
 } from '../../../../core/services/envios.service';
+import { ACCIONES_ENVIO } from '../../../../core/utils/acciones-envio';
 import {
   ErrorTraducido,
   traducirErrorHttp
@@ -45,6 +46,7 @@ import {
 })
 export class AceptacionModalComponent implements OnInit, AfterViewInit {
   private readonly enviosService = inject(EnviosService);
+  readonly efectosAceptacion = ACCIONES_ENVIO.find((a) => a.id === 'aceptar')!.efectos;
   private readonly fb = inject(FormBuilder);
 
   @Input({ required: true }) envio!: Envio;

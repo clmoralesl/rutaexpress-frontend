@@ -341,7 +341,7 @@
           <option
             *ngFor="let opcion of estados"
             [value]="opcion">
-            {{ opcion }}
+            {{ etiquetaEstado(opcion) }}
           </option>
         </select>
       </div>
@@ -415,7 +415,7 @@
               <strong>{{ mostrarPrecioEnvio(envio) }}</strong>
             </td>
             <td>
-              <strong>{{ envio.estado }}</strong>
+              <span class="insignia-estado" [ngClass]="claseEstado(envio.estado)">{{ etiquetaEstado(envio.estado) }}</span>
             </td>
             <td>
               {{ envio.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}
@@ -433,35 +433,36 @@
 
             <td *ngIf="puedeGestionarEstados()">
               <div class="acciones-estado">
-                <!-- Botón de Aceptación para personal en sucursal -->
-                <button
-                  type="button"
-                  *ngIf="envio.estado === 'CREADO' && envio.preregistro?.servicioId"
-                  class="boton-aceptar-sucursal"
-                  (click)="abrirAceptacion(envio)">
-                  Aceptar en sucursal
-                </button>
+                <button *ngIf="accionPrincipal(envio) as principal" type="button" class="accion-principal"
+                        [attr.data-accion]="principal.id"
+                        [attr.aria-label]="principal.frase(envio.codigoSeguimiento)"
+                        [attr.aria-busy]="envioEnProceso === envio.id ? 'true' : null"
+                        [disabled]="envioEnProceso !== null"
+                        (click)="solicitarAccion(envio, principal)">{{ principal.verbo }}</button>
 
-                <span
-                  *ngIf="envio.estado === 'CREADO' && !envio.preregistro?.servicioId"
-                  class="aviso-sin-servicio">
+                <span *ngIf="envio.estado === 'CREADO' && !envio.preregistro?.servicioId" class="aviso-sin-servicio">
                   Envío anterior al pre-registro: solo admite cancelación
                 </span>
 
-                <!-- Transiciones de estado permitidas (ej: CANCELAR) -->
-                <button
-                  type="button"
-                  *ngFor="let nuevoEstado of obtenerTransiciones(envio.estado)"
-                  (click)="actualizarEstado(envio, nuevoEstado)">
-                  {{ nuevoEstado }}
-                </button>
-              </div>
+                <div *ngIf="accionesSecundarias(envio).length > 0" class="mas-acciones">
+                  <button type="button" class="boton-mas-acciones" [id]="'mas-acciones-' + envio.id"
+                          [attr.aria-expanded]="menuAbiertoId === envio.id"
+                          [attr.aria-controls]="menuAbiertoId === envio.id ? 'menu-acciones-' + envio.id : null"
+                          [attr.aria-label]="'Más acciones para el envío ' + envio.codigoSeguimiento"
+                          [disabled]="envioEnProceso !== null"
+                          (click)="alternarMenu(envio.id)">Más acciones</button>
+                  <ul *ngIf="menuAbiertoId === envio.id" class="menu-acciones" [id]="'menu-acciones-' + envio.id">
+                    <li *ngFor="let accion of accionesSecundarias(envio)">
+                      <button type="button" [class.accion-destructiva]="accion.destructiva"
+                              [attr.data-accion]="accion.id"
+                              [attr.aria-label]="accion.frase(envio.codigoSeguimiento)"
+                              (click)="solicitarAccion(envio, accion)">{{ accion.verbo }}</button>
+                    </li>
+                  </ul>
+                </div>
 
-              <span
-                *ngIf="obtenerTransiciones(envio.estado).length === 0 && envio.estado !== 'CREADO'"
-                class="sin-acciones">
-                Sin acciones
-              </span>
+                <span *ngIf="accionesDisponibles(envio).length === 0" class="sin-acciones">Sin acciones</span>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -473,8 +474,12 @@
 
 <app-confirm-dialog
   [visible]="confirmacionVisible"
-  title="Confirmar cambio de estado"
-  [message]="'¿Deseas cambiar el estado del envío a ' + estadoPendiente + '?'"
+  [title]="accionPendiente?.verbo ?? 'Confirmar acción'"
+  [message]="mensajeConfirmacion()"
+  [efectos]="accionPendiente?.efectos ?? []"
+  [textoConfirmar]="accionPendiente?.textoConfirmar ?? 'Confirmar'"
+  textoCancelar="Volver"
+  [destructivo]="accionPendiente?.destructiva ?? false"
   (confirmed)="confirmarCambio()"
   (cancelled)="cancelarCambio()">
 </app-confirm-dialog>

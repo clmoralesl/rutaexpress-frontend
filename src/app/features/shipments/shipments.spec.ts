@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -306,21 +306,17 @@ describe('Shipments Component', () => {
     expect(component.formularioEnvio.get('remitenteEmail')?.hasError('required')).toBeTrue();
   });
 
-  it('aceptadoNoSeOfrecePorPut', () => {
-    expect(component.obtenerTransiciones('CREADO')).toEqual(['CANCELADO']);
-  });
-
   it('botonAceptarSoloPersonalYConServicio', () => {
     // 1. Con ADMIN: envío 1 (CREADO y con servicioId) -> debe tener el botón
     sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.some((x) => ['ADMIN'].includes(x)));
     fixture.detectChanges();
-    const btnAceptar = fixture.debugElement.query(By.css('.boton-aceptar-sucursal'));
+    const btnAceptar = fixture.debugElement.query(By.css('[data-accion="aceptar"]'));
     expect(btnAceptar).toBeTruthy();
 
     // 2. Con OPERADOR: no puede gestionar estados -> no debe tener el botón
     sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.some((x) => ['OPERADOR'].includes(x)));
     fixture.detectChanges();
-    expect(fixture.debugElement.query(By.css('.boton-aceptar-sucursal'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-accion="aceptar"]'))).toBeNull();
 
     // 3. Con ADMIN pero con envío en ACEPTADO o sin servicioId
     sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.some((x) => ['ADMIN'].includes(x)));
@@ -335,7 +331,7 @@ describe('Shipments Component', () => {
     component.cargarEnvios();
     fixture.detectChanges();
 
-    expect(fixture.debugElement.query(By.css('.boton-aceptar-sucursal'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('[data-accion="aceptar"]'))).toBeNull();
     const aviso = fixture.debugElement.query(By.css('.aviso-sin-servicio'));
     expect(aviso).toBeTruthy();
     expect(aviso.nativeElement.textContent).toContain('Envío anterior al pre-registro');
@@ -547,4 +543,209 @@ describe('Shipments Component', () => {
     control.setValue('a'.repeat(250) + '@b.cl');
     expect(control.hasError('maxlength')).toBeTrue();
   });
+  const codigo = (id: number) => `RTX-2026-${String(id).padStart(6, '0')}`;
+  const envioEn = (estado: string, id: number, conServicio = true): Envio => ({
+    ...listaEnviosMock[1], id, codigoSeguimiento: codigo(id), estado,
+    preregistro: conServicio ? listaEnviosMock[1].preregistro : null
+  });
+  const q = (sel: string) => fixture.debugElement.query(By.css(sel));
+  const qa = (sel: string) => fixture.debugElement.queryAll(By.css(sel));
+  const clic = (sel: string) => { (q(sel).nativeElement as HTMLButtonElement).click(); fixture.detectChanges(); };
+  function mostrar(envios: Envio[]): void {
+    enviosServiceMock.listar.and.returnValue(of(envios));
+    component.cargarEnvios();
+    fixture.detectChanges();
+  }
+  function abrirCancelacion(id: number): void {
+    mostrar([envioEn('ACEPTADO', id)]);
+    clic('.boton-mas-acciones');
+    clic('[data-accion="cancelar"]');
+  }
+
+  const casosPrincipales = [
+    { estado: 'ACEPTADO', texto: 'Recibir en bodega', frase: 'Recibir en bodega el envío', hacia: 'EN_BODEGA', exito: 'recibido en bodega' },
+    { estado: 'EN_BODEGA', texto: 'Despachar a ruta', frase: 'Despachar a ruta el envío', hacia: 'EN_RUTA', exito: 'despachado a ruta' },
+    { estado: 'EN_RUTA', texto: 'Confirmar entrega', frase: 'Confirmar la entrega del envío', hacia: 'ENTREGADO', exito: 'Entrega del envío' }
+  ];
+  for (const c of casosPrincipales) {
+    it(`accionPrincipal ${c.estado} confirma con efectos y envia ${c.hacia}`, () => {
+      enviosServiceMock.actualizarEstado.and.returnValue(of(envioEn(c.hacia, 7)));
+      mostrar([envioEn(c.estado, 7)]);
+      const botones = qa('.accion-principal');
+      expect(botones.length).toBe(1);
+      const boton = botones[0].nativeElement as HTMLButtonElement;
+      expect(boton.textContent?.trim()).toBe(c.texto);
+      expect(boton.getAttribute('aria-label')).toBe(`${c.frase} ${codigo(7)}`);
+      boton.click();
+      fixture.detectChanges();
+      const dialogo = q('app-confirm-dialog .dialog').nativeElement as HTMLElement;
+      expect(dialogo.textContent).toContain(`${c.frase} ${codigo(7)}`);
+      expect(dialogo.querySelectorAll('.efectos li').length).toBeGreaterThan(0);
+      expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
+      clic('app-confirm-dialog button.confirmar');
+      expect(enviosServiceMock.actualizarEstado).toHaveBeenCalledOnceWith(7, c.hacia);
+      expect(notificationServiceMock.success).toHaveBeenCalledWith(jasmine.stringContaining(c.exito));
+    });
+  }
+
+  it('creadoConServicioAbreFormularioDeAceptacion', () => {
+    mostrar([listaEnviosMock[0]]);
+    const boton = q('.accion-principal').nativeElement as HTMLButtonElement;
+    expect(boton.textContent?.trim()).toBe('Aceptar envío');
+    boton.click();
+    expect(component.aceptacionModalVisible).toBeTrue();
+    expect(component.envioSeleccionadoAceptacion?.id).toBe(1);
+    expect(component.confirmacionVisible).toBeFalse();
+    expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
+  });
+
+  it('cancelarSoloEnMasAccionesYConEstiloDestructivo', () => {
+    enviosServiceMock.actualizarEstado.and.returnValue(of(envioEn('CANCELADO', 8)));
+    mostrar([envioEn('ACEPTADO', 8)]);
+    expect(q('[data-accion="cancelar"]')).toBeNull();
+    expect(qa('.accion-principal').map((b) => b.nativeElement.dataset.accion)).toEqual(['recibir-en-bodega']);
+    const disparador = q('.boton-mas-acciones').nativeElement as HTMLButtonElement;
+    expect(disparador.getAttribute('aria-expanded')).toBe('false');
+    clic('.boton-mas-acciones');
+    expect(disparador.getAttribute('aria-expanded')).toBe('true');
+    const cancelar = q('.menu-acciones [data-accion="cancelar"]').nativeElement as HTMLButtonElement;
+    expect(cancelar.classList).toContain('accion-destructiva');
+    expect(cancelar.textContent?.trim()).toBe('Cancelar envío');
+    cancelar.click();
+    fixture.detectChanges();
+    const confirmar = q('app-confirm-dialog button.confirmar').nativeElement as HTMLButtonElement;
+    const volver = q('app-confirm-dialog button.cancelar').nativeElement as HTMLButtonElement;
+    expect(confirmar.classList).toContain('peligro');
+    expect(confirmar.textContent?.trim()).toBe('Sí, cancelar envío');
+    expect(volver.textContent?.trim()).toBe('Volver');
+    expect(document.activeElement).toBe(volver);
+    expect(q('app-confirm-dialog .dialog').nativeElement.textContent).toContain(`Cancelar el envío ${codigo(8)}`);
+    confirmar.click();
+    expect(enviosServiceMock.actualizarEstado).toHaveBeenCalledOnceWith(8, 'CANCELADO');
+    expect(notificationServiceMock.success).toHaveBeenCalledWith(`Envío ${codigo(8)} cancelado.`);
+  });
+
+  it('volverYEscapeNoCambianEstado', () => {
+    abrirCancelacion(8);
+    clic('app-confirm-dialog button.cancelar');
+    expect(component.confirmacionVisible).toBeFalse();
+    abrirCancelacion(8);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.confirmacionVisible).toBeFalse();
+    expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
+  });
+
+  it('escapeCierraMenuYDevuelveFoco', () => {
+    mostrar([envioEn('ACEPTADO', 8)]);
+    clic('.boton-mas-acciones');
+    expect(q('.menu-acciones')).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(q('.menu-acciones')).toBeNull();
+    expect(document.activeElement?.id).toBe('mas-acciones-8');
+  });
+
+  it('clicFueraCierraMenu', () => {
+    mostrar([envioEn('ACEPTADO', 8)]);
+    clic('.boton-mas-acciones');
+    document.body.click();
+    fixture.detectChanges();
+    expect(q('.menu-acciones')).toBeNull();
+  });
+
+  it('enRutaNoOfreceCancelar', () => {
+    mostrar([envioEn('EN_RUTA', 9)]);
+    expect(q('.boton-mas-acciones')).toBeNull();
+    expect(q('[data-accion="cancelar"]')).toBeNull();
+  });
+
+  it('estadosFinalesSinAcciones', () => {
+    mostrar([envioEn('ENTREGADO', 10), envioEn('CANCELADO', 11)]);
+    expect(q('.accion-principal')).toBeNull();
+    expect(q('.boton-mas-acciones')).toBeNull();
+    expect(qa('.sin-acciones').length).toBe(2);
+  });
+
+  it('creadoSinServicioSoloMasAcciones', () => {
+    mostrar([envioEn('CREADO', 12, false)]);
+    expect(q('.accion-principal')).toBeNull();
+    expect(q('.boton-mas-acciones')).toBeTruthy();
+    expect(q('.aviso-sin-servicio')).toBeTruthy();
+  });
+
+  for (const rol of ['CLIENTE', 'OPERADOR', 'AUDITOR']) {
+    it(`rolesSinGestionNoVenAcciones como ${rol}`, () => {
+      sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.includes(rol));
+      mostrar([envioEn('ACEPTADO', 13), envioEn('EN_BODEGA', 14)]);
+      expect(q('.accion-principal')).toBeNull();
+      expect(q('.boton-mas-acciones')).toBeNull();
+      expect(qa('th').map((th) => th.nativeElement.textContent.trim())).not.toContain('Acciones');
+      expect(!!q('.boton-etiqueta')).toBe(rol === 'OPERADOR');
+    });
+  }
+
+  it('dobleClicNoDuplicaPeticion', () => {
+    const respuesta = new Subject<Envio>();
+    enviosServiceMock.actualizarEstado.and.returnValue(respuesta.asObservable());
+    mostrar([envioEn('ACEPTADO', 15)]);
+    clic('.accion-principal');
+    clic('app-confirm-dialog button.confirmar');
+    expect((q('.accion-principal').nativeElement as HTMLButtonElement).disabled).toBeTrue();
+    const accion = component.accionPrincipal(component.envios[0])!;
+    component.solicitarAccion(component.envios[0], accion);
+    expect(component.confirmacionVisible).toBeFalse();
+    expect(enviosServiceMock.actualizarEstado).toHaveBeenCalledTimes(1);
+    respuesta.next(envioEn('EN_BODEGA', 15));
+    respuesta.complete();
+    expect(component.envioEnProceso).toBeNull();
+  });
+
+  it('errorDeTransicionMuestraMensajeYRecarga', () => {
+    enviosServiceMock.actualizarEstado.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 400, error: { mensaje: 'Transicion invalida de CANCELADO a EN_BODEGA' }
+    })));
+    mostrar([envioEn('ACEPTADO', 16)]);
+    clic('.accion-principal');
+    enviosServiceMock.listar.calls.reset();
+    clic('app-confirm-dialog button.confirmar');
+    expect(notificationServiceMock.error).toHaveBeenCalledWith(jasmine.stringContaining('cambió de estado'));
+    expect(component.error).not.toContain('EN_BODEGA');
+    expect(enviosServiceMock.listar).toHaveBeenCalledTimes(1);
+    expect(component.envioEnProceso).toBeNull();
+  });
+
+  it('sinPrecioFinal409MuestraMensajeTraducido', () => {
+    enviosServiceMock.actualizarEstado.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { mensaje: 'x', codigo: 'ENVIO_SIN_PRECIO_FINAL' }
+    })));
+    mostrar([envioEn('ACEPTADO', 17)]);
+    clic('.accion-principal');
+    enviosServiceMock.listar.calls.reset();
+    clic('app-confirm-dialog button.confirmar');
+    expect(component.error).toContain('aceptarse en la sucursal');
+    expect(enviosServiceMock.listar).toHaveBeenCalledTimes(1);
+  });
+
+  it('insigniaMuestraEtiquetaLegible', () => {
+    mostrar([envioEn('EN_BODEGA', 18)]);
+    const insignia = q('.insignia-estado').nativeElement as HTMLElement;
+    expect(insignia.textContent?.trim()).toBe('En bodega');
+    expect(insignia.classList).toContain('insignia-en-bodega');
+  });
+
+  it('ningunBotonDeAccionMuestraNombreTecnico', () => {
+    const tecnico = /\b(CREADO|ACEPTADO|EN_BODEGA|EN_RUTA|ENTREGADO|CANCELADO)\b/;
+    const estados = ['CREADO', 'ACEPTADO', 'EN_BODEGA', 'EN_RUTA', 'ENTREGADO', 'CANCELADO'];
+    mostrar(estados.map((e, i) => envioEn(e, 20 + i)));
+    const textos = qa('.acciones-estado > button').map((b) => b.nativeElement.textContent as string);
+    for (const disparador of qa('.boton-mas-acciones')) {
+      (disparador.nativeElement as HTMLButtonElement).click();
+      fixture.detectChanges();
+      textos.push(...qa('.menu-acciones button').map((b) => b.nativeElement.textContent as string));
+    }
+    expect(textos.length).toBeGreaterThan(0);
+    for (const t of textos) expect(t).not.toMatch(tecnico);
+  });
+
 });

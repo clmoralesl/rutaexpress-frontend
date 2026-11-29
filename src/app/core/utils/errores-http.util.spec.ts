@@ -48,6 +48,13 @@ describe('traducirErrorHttp', () => {
     expect(traducirErrorHttp(err(503, { codigo: 'CATALOGO_NO_DISPONIBLE' }), 'preregistro').mensaje).toContain('tarifas no está disponible');
     expect(traducirErrorHttp(err(0, null), 'cotizacion').mensaje).toContain('No fue posible conectar');
   });
+  it('transicionInvalidaEnCambioEstadoNoMuestraNombreTecnico', () => {
+    const e = new HttpErrorResponse({ status: 400, error: { mensaje: 'Transicion invalida de CANCELADO a EN_BODEGA' } });
+    expect(traducirErrorHttp(e, 'cambioEstado').mensaje).toContain('cambió de estado');
+    expect(traducirErrorHttp(e, 'cambioEstado').mensaje).not.toContain('EN_BODEGA');
+    // Sin regresion en otros contextos: el preregistro sigue mostrando el mensaje del servidor
+    expect(traducirErrorHttp(e, 'preregistro').mensaje).toBe('Transicion invalida de CANCELADO a EN_BODEGA');
+  });
 });
 
 describe('leerRetryAfter', () => {

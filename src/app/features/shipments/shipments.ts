@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -19,6 +19,14 @@ import {
 import { formatearClp } from '../../core/utils/formato.util';
 import { describirServicio } from '../../core/utils/servicio.util';
 import { traducirErrorHttp } from '../../core/utils/errores-http.util';
+import {
+  AccionEnvio,
+  accionPrincipal,
+  accionesSecundarias,
+  accionesDisponibles,
+  etiquetaEstado,
+  claseEstado
+} from '../../core/utils/acciones-envio';
 import { medidasCompletasONinguna } from '../../core/utils/medidas.validator';
 import { construirSolicitudPreregistro } from '../../core/utils/preregistro.util';
 import { ConfirmDialogComponent } from '../../shared/feedback/confirm-dialog.component';
@@ -63,7 +71,15 @@ export class Shipments implements OnInit {
 
   confirmacionVisible = false;
   envioPendiente: Envio | null = null;
-  estadoPendiente = '';
+  accionPendiente: AccionEnvio | null = null;
+  envioEnProceso: number | null = null;
+  menuAbiertoId: number | null = null;
+
+  readonly accionPrincipal = accionPrincipal;
+  readonly accionesSecundarias = accionesSecundarias;
+  readonly accionesDisponibles = accionesDisponibles;
+  readonly etiquetaEstado = etiquetaEstado;
+  readonly claseEstado = claseEstado;
   cargando = false;
   cargandoCatalogos = false;
   catalogosNoDisponibles = false;
@@ -91,14 +107,6 @@ export class Shipments implements OnInit {
     'CANCELADO'
   ];
 
-  readonly transiciones: Record<string, string[]> = {
-    CREADO: ['CANCELADO'],
-    ACEPTADO: ['EN_BODEGA', 'CANCELADO'],
-    EN_BODEGA: ['EN_RUTA', 'CANCELADO'],
-    EN_RUTA: ['ENTREGADO'],
-    ENTREGADO: [],
-    CANCELADO: []
-  };
 
   formularioEnvio: FormGroup;
 
@@ -270,10 +278,6 @@ export class Shipments implements OnInit {
       : 'No hay envíos con estos filtros.';
   }
 
-  obtenerTransiciones(estadoActual: string): string[] {
-    return this.transiciones[estadoActual] ?? [];
-  }
-
   cargarEnvios(): void {
     this.cargando = true;
     this.error = '';
@@ -372,34 +376,74 @@ export class Shipments implements OnInit {
     this.cargarEnvios();
   }
 
-  actualizarEstado(envio: Envio, nuevoEstado: string): void {
+  alternarMenu(envioId: number): void {
+    this.menuAbiertoId = this.menuAbiertoId === envioId ? null : envioId;
+  }
+
+  @HostListener('document:keydown.escape')
+  alPresionarEscape(): void {
+    if (this.menuAbiertoId === null || this.confirmacionVisible) return;
+    const id = this.menuAbiertoId;
+    this.menuAbiertoId = null;
+    document.getElementById(`mas-acciones-${id}`)?.focus();
+  }
+
+  @HostListener('document:click', ['$event'])
+  alHacerClicEnDocumento(evento: MouseEvent): void {
+    if (this.menuAbiertoId === null) return;
+    const objetivo = evento.target as HTMLElement | null;
+    if (!objetivo?.closest('.mas-acciones')) this.menuAbiertoId = null;
+  }
+
+  solicitarAccion(envio: Envio, accion: AccionEnvio): void {
+    this.menuAbiertoId = null;
+    if (this.envioEnProceso !== null) return;
+    if (accion.mecanismo === 'ACEPTACION') {
+      this.abrirAceptacion(envio);
+      return;
+    }
     this.envioPendiente = envio;
-    this.estadoPendiente = nuevoEstado;
+    this.accionPendiente = accion;
     this.confirmacionVisible = true;
+  }
+
+  mensajeConfirmacion(): string {
+    return this.accionPendiente && this.envioPendiente
+      ? `¿${this.accionPendiente.frase(this.envioPendiente.codigoSeguimiento)}?`
+      : '';
   }
 
   cancelarCambio(): void {
     this.confirmacionVisible = false;
     this.envioPendiente = null;
+    this.accionPendiente = null;
   }
 
   confirmarCambio(): void {
     const envio = this.envioPendiente;
-    const nuevoEstado = this.estadoPendiente;
+    const accion = this.accionPendiente;
     this.cancelarCambio();
-    if (!envio) return;
+    if (!envio || !accion || this.envioEnProceso !== null) return;
     this.error = '';
     this.mensaje = '';
+    this.envioEnProceso = envio.id;
 
-    this.enviosService.actualizarEstado(envio.id, nuevoEstado).subscribe({
+    this.enviosService.actualizarEstado(envio.id, accion.hacia).subscribe({
       next: () => {
-        this.mensaje = `Estado actualizado a ${nuevoEstado}.`;
+        this.envioEnProceso = null;
+        this.mensaje = accion.mensajeExito(envio.codigoSeguimiento);
         this.notifications.success(this.mensaje);
         this.cargarEnvios();
       },
-      error: () => {
-        this.notifications.error('No fue posible actualizar el estado del envío.');
-        this.error = 'No fue posible actualizar el estado del envío.';
+      error: (err) => {
+        this.envioEnProceso = null;
+        this.error = traducirErrorHttp(err, 'cambioEstado').mensaje;
+        this.notifications.error(this.error);
+        if ([400, 404, 409].includes(err?.status)) {
+          const errorGuardado = this.error;
+          this.cargarEnvios();
+          this.error = errorGuardado;
+        }
       }
     });
   }
