@@ -5,10 +5,16 @@ import { obtenerApiUrl } from '../config/config-ejecucion';
 
 export type EstadoSeguimiento = 'CREADO' | 'ACEPTADO' | 'EN_BODEGA' | 'EN_RUTA' | 'ENTREGADO' | 'CANCELADO';
 
+export interface SucursalOrigenPublica {
+  nombre: string;
+  direccion: string | null;
+  comuna: string | null;
+}
+
 export interface EventoSeguimiento {
   estado: EstadoSeguimiento;
   descripcion?: string;
-  fecha: string;
+  fecha: string | null;
 }
 
 export interface SeguimientoEnvio {
@@ -16,13 +22,14 @@ export interface SeguimientoEnvio {
   estadoActual: EstadoSeguimiento;
   ciudadOrigen: string;
   ciudadDestino: string;
-  fechaEstimadaEntrega: string;
-  servicioContratado: string;
-  courierAsignado: string;
+  fechaEstimadaEntrega: string | null;
+  servicioContratado: string | null;
+  courierAsignado: string | null;
   pesoKg: number;
   fechaCreacion: string;
   fechaActualizacion: string;
   historial: EventoSeguimiento[];
+  sucursalOrigen?: SucursalOrigenPublica | null;
 }
 
 @Injectable({

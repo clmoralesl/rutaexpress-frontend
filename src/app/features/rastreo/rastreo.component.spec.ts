@@ -129,4 +129,50 @@ describe('RastreoComponent', () => {
     expect(svg).not.toBeNull();
     expect(svg.getAttribute('shape-rendering')).toBe('crispEdges');
   });
+
+  async function renderizar(envio: SeguimientoEnvio): Promise<HTMLElement> {
+    rastreoService.consultarSeguimiento.and.returnValue(of(envio));
+    component.codigo.set(envio.codigoSeguimiento);
+    component.buscar();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('muestraPorConfirmarSinFechaEstimada', async () => {
+    const el = await renderizar({ ...mockEnvio, fechaEstimadaEntrega: null });
+    expect(el.querySelector('.fecha-estimada')?.textContent?.trim()).toBe('Por confirmar');
+  });
+
+  it('muestraServicioPorConfirmarCuandoEsNulo', async () => {
+    const el = await renderizar({ ...mockEnvio, servicioContratado: null });
+    expect(el.querySelector('[data-campo="servicio"]')?.textContent?.trim()).toBe('Por confirmar');
+  });
+
+  it('ocultaCourierCuandoEsNulo', async () => {
+    const el = await renderizar({ ...mockEnvio, courierAsignado: null });
+    expect(el.textContent).not.toContain('Courier / Operador');
+  });
+
+  it('muestraSucursalDeOrigen', async () => {
+    const el = await renderizar({
+      ...mockEnvio,
+      sucursalOrigen: { nombre: 'Sucursal Providencia', direccion: 'Av. Providencia 1234', comuna: 'Providencia, Metropolitana' }
+    });
+    const texto = el.querySelector('[data-campo="sucursal-origen"]')?.textContent ?? '';
+    expect(texto).toContain('Sucursal Providencia');
+    expect(texto).toContain('Av. Providencia 1234');
+  });
+
+  it('eventoSinFechaMuestraSinFechaRegistrada', async () => {
+    const el = await renderizar({
+      ...mockEnvio,
+      historial: [
+        { estado: 'CREADO', descripcion: 'Envío registrado', fecha: '2026-10-19T09:00:00' },
+        { estado: 'ACEPTADO', fecha: null }
+      ]
+    });
+    const fechas = Array.from(el.querySelectorAll('.fecha-evento')).map(n => n.textContent?.trim());
+    expect(fechas[1]).toBe('Sin fecha registrada');
+  });
 });
