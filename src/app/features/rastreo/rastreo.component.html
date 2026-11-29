@@ -253,32 +253,11 @@
         <section class="seccion-historial" aria-label="Historial de movimientos">
           <h3 class="titulo-subseccion">Historial Cronológico de Movimientos</h3>
 
-          @if (envio.historial && envio.historial.length > 0) {
-            <ol class="timeline-movimientos">
-              @for (evento of envio.historial; track $index) {
-                <li class="item-timeline">
-                  <div class="marcador-timeline" aria-hidden="true"></div>
-                  <div class="cuerpo-evento">
-                    <div class="cabecera-evento">
-                      <span class="estado-evento">{{ obtenerTextoBadge(evento.estado) }}</span>
-                      <time class="fecha-evento" [attr.datetime]="evento.fecha">
-                        @if (evento.fecha) {
-                          {{ evento.fecha | date:'dd/MM/yyyy HH:mm' }}
-                        } @else {
-                          Sin fecha registrada
-                        }
-                      </time>
-                    </div>
-                    @if (evento.descripcion) {
-                      <p class="descripcion-evento">{{ evento.descripcion }}</p>
-                    }
-                  </div>
-                </li>
-              }
-            </ol>
-          } @else {
-            <p class="sin-historial">El historial detallado de movimientos se generará a medida que el paquete avance en la red logística.</p>
-          }
+          <app-linea-tiempo-envio
+            [hitos]="hitos()"
+            modo="publico"
+            etiqueta="Historial de movimientos"
+            textoVacio="El historial detallado de movimientos se generará a medida que el paquete avance en la red logística." />
         </section>
 
       </section>

@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
+import { LineaTiempoEnvioComponent } from '../../shared/components/linea-tiempo-envio/linea-tiempo-envio.component';
+import { hitosDesdeSeguimiento } from '../../shared/components/linea-tiempo-envio/hitos-linea-tiempo';
 import { construirUrlRastreo } from '../../core/utils/guia-preregistro.util';
 import {
   EstadoSeguimiento,
@@ -21,7 +23,7 @@ interface PasoDefinicion {
 @Component({
   selector: 'app-rastreo',
   standalone: true,
-  imports: [CommonModule, FormsModule, SkeletonComponent],
+  imports: [CommonModule, FormsModule, SkeletonComponent, LineaTiempoEnvioComponent],
   templateUrl: './rastreo.component.html',
   styleUrl: './rastreo.component.scss'
 })
@@ -39,6 +41,11 @@ export class RastreoComponent implements OnInit {
   seguimiento = signal<SeguimientoEnvio | null>(null);
   qrSvg = signal<SafeHtml | null>(null);
   urlSeguimiento = signal('');
+
+  readonly hitos = computed(() => {
+    const s = this.seguimiento();
+    return hitosDesdeSeguimiento(s?.historial, (e) => this.obtenerTextoBadge(e as EstadoSeguimiento));
+  });
 
   readonly pasos: PasoDefinicion[] = [
     { codigo: 'CREADO', nombre: '1. Creado', subtitulo: 'Registro inicial' },
