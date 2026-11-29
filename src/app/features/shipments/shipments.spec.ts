@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError, Subject } from 'rxjs';
 import { By } from '@angular/platform-browser';
@@ -9,6 +9,8 @@ import { EnviosService, Envio, Region } from '../../core/services/envios.service
 import { SesionService } from '../../core/auth/sesion.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { PublicoService, ServicioPublico, SucursalPublica } from '../../core/services/publico.service';
+import { AuditoriaService } from '../../core/services/auditoria.service';
+import { RastreoService } from '../../core/services/rastreo.service';
 
 describe('Shipments Component', () => {
   let component: Shipments;
@@ -17,6 +19,8 @@ describe('Shipments Component', () => {
   let publicoServiceMock: jasmine.SpyObj<PublicoService>;
   let sesionServiceMock: jasmine.SpyObj<SesionService>;
   let notificationServiceMock: jasmine.SpyObj<NotificationService>;
+  let auditoriaServiceMock: jasmine.SpyObj<AuditoriaService>;
+  let rastreoServiceMock: jasmine.SpyObj<RastreoService>;
   let router: Router;
   let mockQueryParamMap = convertToParamMap({});
 
@@ -178,6 +182,28 @@ describe('Shipments Component', () => {
     publicoServiceMock.obtenerSucursales.and.returnValue(of(mockSucursales));
     publicoServiceMock.obtenerServicios.and.returnValue(of(mockServicios));
 
+    auditoriaServiceMock = jasmine.createSpyObj('AuditoriaService', ['obtenerTimelinePorEnvioYCodigo']);
+    auditoriaServiceMock.obtenerTimelinePorEnvioYCodigo.and.returnValue(
+      of({ envioId: 1, codigoSeguimiento: 'x', totalEventos: 0, timeline: [] })
+    );
+
+    rastreoServiceMock = jasmine.createSpyObj('RastreoService', ['consultarSeguimientoReal']);
+    rastreoServiceMock.consultarSeguimientoReal.and.returnValue(
+      of({
+        codigoSeguimiento: 'x',
+        estadoActual: 'ACEPTADO',
+        ciudadOrigen: 'A',
+        ciudadDestino: 'B',
+        fechaEstimadaEntrega: null,
+        servicioContratado: null,
+        courierAsignado: null,
+        pesoKg: 1,
+        fechaCreacion: '',
+        fechaActualizacion: '',
+        historial: []
+      })
+    );
+
     // Por defecto asume rol ADMIN (acceso completo)
     sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.some((x) => ['ADMIN'].includes(x)));
 
@@ -189,6 +215,8 @@ describe('Shipments Component', () => {
         { provide: PublicoService, useValue: publicoServiceMock },
         { provide: SesionService, useValue: sesionServiceMock },
         { provide: NotificationService, useValue: notificationServiceMock },
+        { provide: AuditoriaService, useValue: auditoriaServiceMock },
+        { provide: RastreoService, useValue: rastreoServiceMock },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -552,6 +580,11 @@ describe('Shipments Component', () => {
   const q = (sel: string) => fixture.debugElement.query(By.css(sel));
   const qa = (sel: string) => fixture.debugElement.queryAll(By.css(sel));
   const clic = (sel: string) => { (q(sel).nativeElement as HTMLButtonElement).click(); fixture.detectChanges(); };
+  const escape = () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+  };
   function mostrar(envios: Envio[]): void {
     enviosServiceMock.listar.and.returnValue(of(envios));
     component.cargarEnvios();
@@ -559,8 +592,8 @@ describe('Shipments Component', () => {
   }
   function abrirCancelacion(id: number): void {
     mostrar([envioEn('ACEPTADO', id)]);
-    clic('.boton-mas-acciones');
-    clic('[data-accion="cancelar"]');
+    clic('#codigo-envio-' + id);
+    clic('app-detalle-envio [data-accion="cancelar"]');
   }
 
   const casosPrincipales = [
@@ -600,69 +633,81 @@ describe('Shipments Component', () => {
     expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
   });
 
-  it('cancelarSoloEnMasAccionesYConEstiloDestructivo', () => {
+  it('cancelarSoloEnDetalleConEstiloDestructivo', () => {
     mostrar([envioEn('ACEPTADO', 8)]);
-    expect(q('[data-accion="cancelar"]')).toBeNull();
-    expect(qa('.accion-principal').map((b) => b.nativeElement.dataset.accion)).toEqual(['recibir-en-bodega']);
-    const disparador = q('.boton-mas-acciones').nativeElement as HTMLButtonElement;
-    expect(disparador.getAttribute('aria-expanded')).toBe('false');
-    clic('.boton-mas-acciones');
-    expect(disparador.getAttribute('aria-expanded')).toBe('true');
-    const cancelar = q('.menu-acciones [data-accion="cancelar"]').nativeElement as HTMLButtonElement;
-    expect(cancelar.classList).toContain('accion-destructiva');
-    expect(cancelar.textContent?.trim()).toBe('Cancelar envío');
-    cancelar.click();
-    fixture.detectChanges();
-    expect(component.cancelacionModalVisible).toBeTrue();
-    expect(component.envioSeleccionadoCancelacion?.id).toBe(8);
-    expect(component.confirmacionVisible).toBeFalse();
-    expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
-    expect(q('app-cancelacion-modal')).toBeTruthy();
+    expect(q('tbody [data-accion="cancelar"]')).toBeNull();
+    clic('#codigo-envio-8');
+    const boton = q('app-detalle-envio [data-accion="cancelar"]').nativeElement as HTMLButtonElement;
+    expect(boton.classList).toContain('accion-destructiva');
+    boton.click(); fixture.detectChanges();
+    expect(q('app-cancelacion-modal')).not.toBeNull();
   });
 
-  it('volverYEscapeNoCambianEstado', () => {
+  it('escapeCierraDetalleDevuelveFocoYConservaFiltros', fakeAsync(() => {
+    component.estado = 'ACEPTADO'; component.fechaDesde = '2026-11-01';
+    mostrar([envioEn('ACEPTADO', 8)]);
+    const llamadas = enviosServiceMock.listar.calls.count();
+    clic('#codigo-envio-8');
+    expect(q('app-detalle-envio [role="dialog"]')).not.toBeNull();
+    escape(); tick(); fixture.detectChanges();
+    expect(q('app-detalle-envio')).toBeNull();
+    expect(document.activeElement?.id).toBe('codigo-envio-8');
+    expect(component.estado).toBe('ACEPTADO');
+    expect(component.fechaDesde).toBe('2026-11-01');
+    expect(enviosServiceMock.listar.calls.count()).toBe(llamadas);
+  }));
+
+  it('escapeConModalEncimaNoCierraDetalle', () => {
     abrirCancelacion(8);
-    expect(component.cancelacionModalVisible).toBeTrue();
-    expect(component.confirmacionVisible).toBeFalse();
-    expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
+    escape();
+    expect(q('app-cancelacion-modal')).toBeNull();
+    expect(q('app-detalle-envio')).not.toBeNull();
   });
 
-  it('escapeCierraMenuYDevuelveFoco', () => {
-    mostrar([envioEn('ACEPTADO', 8)]);
-    clic('.boton-mas-acciones');
-    expect(q('.menu-acciones')).toBeTruthy();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
-    expect(q('.menu-acciones')).toBeNull();
-    expect(document.activeElement?.id).toBe('mas-acciones-8');
+  it('trazabilidadCompletaSoloAdmin', () => {
+    for (const [rol, visible] of [['ADMIN', true], ['DESPACHADOR', false], ['OPERADOR', false], ['CLIENTE', false]] as const) {
+      sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.includes(rol));
+      component.cerrarDetalle(); mostrar([envioEn('ACEPTADO', 8)]); clic('#codigo-envio-8');
+      expect(!!q('[data-enlace="trazabilidad-completa"]')).withContext(rol).toBe(visible);
+    }
   });
 
-  it('clicFueraCierraMenu', () => {
+  it('accionDesdeDetalleRecargaListaYLinea', () => {
+    const auditoria = TestBed.inject(AuditoriaService) as jasmine.SpyObj<AuditoriaService>;
+    mostrar([envioEn('ACEPTADO', 8)]); clic('#codigo-envio-8');
+    const antesLista = enviosServiceMock.listar.calls.count();
+    const antesLinea = auditoria.obtenerTimelinePorEnvioYCodigo.calls.count();
+    enviosServiceMock.actualizarEstado.and.returnValue(of(envioEn('EN_BODEGA', 8)));
+    enviosServiceMock.listar.and.returnValue(of([envioEn('EN_BODEGA', 8)]));
+    clic('app-detalle-envio [data-accion="recibir-en-bodega"]');
+    component.confirmarCambio(); fixture.detectChanges();
+    expect(enviosServiceMock.listar.calls.count()).toBe(antesLista + 1);
+    expect(auditoria.obtenerTimelinePorEnvioYCodigo.calls.count()).toBeGreaterThan(antesLinea);
+    expect(component.envioDetalle?.estado).toBe('EN_BODEGA');
+  });
+
+  it('listaRecargadaPrevaleceSobreRespuestaDeLaAccion', () => {
     mostrar([envioEn('ACEPTADO', 8)]);
-    clic('.boton-mas-acciones');
-    document.body.click();
-    fixture.detectChanges();
-    expect(q('.menu-acciones')).toBeNull();
+    clic('#codigo-envio-8');
+    enviosServiceMock.actualizarEstado.and.returnValue(of(envioEn('EN_BODEGA', 8)));
+    // Otro usuario despacho el envio entre la accion y la recarga.
+    enviosServiceMock.listar.and.returnValue(of([envioEn('EN_RUTA', 8)]));
+    clic('app-detalle-envio [data-accion="recibir-en-bodega"]');
+    component.confirmarCambio(); fixture.detectChanges();
+    expect(component.envioDetalle?.estado).toBe('EN_RUTA');
+    expect(component.envios[0].estado).toBe('EN_RUTA');
   });
 
   it('enRutaNoOfreceCancelar', () => {
     mostrar([envioEn('EN_RUTA', 9)]);
-    expect(q('.boton-mas-acciones')).toBeNull();
-    expect(q('[data-accion="cancelar"]')).toBeNull();
+    clic('#codigo-envio-9');
+    expect(q('app-detalle-envio [data-accion="cancelar"]')).toBeNull();
   });
 
   it('estadosFinalesSinAcciones', () => {
     mostrar([envioEn('ENTREGADO', 10), envioEn('CANCELADO', 11)]);
     expect(q('.accion-principal')).toBeNull();
-    expect(q('.boton-mas-acciones')).toBeNull();
     expect(qa('.sin-acciones').length).toBe(2);
-  });
-
-  it('creadoSinServicioSoloMasAcciones', () => {
-    mostrar([envioEn('CREADO', 12, false)]);
-    expect(q('.accion-principal')).toBeNull();
-    expect(q('.boton-mas-acciones')).toBeTruthy();
-    expect(q('.aviso-sin-servicio')).toBeTruthy();
   });
 
   for (const rol of ['CLIENTE', 'OPERADOR', 'AUDITOR']) {
@@ -670,13 +715,12 @@ describe('Shipments Component', () => {
       sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.includes(rol));
       mostrar([envioEn('ACEPTADO', 13), envioEn('EN_BODEGA', 14)]);
       expect(q('.accion-principal')).toBeNull();
-      expect(q('.boton-mas-acciones')).toBeNull();
       expect(qa('th').map((th) => th.nativeElement.textContent.trim())).not.toContain('Acciones');
       expect(!!q('.boton-etiqueta')).toBe(rol === 'OPERADOR');
     });
   }
 
-  it('dobleClicNoDuplicaPeticion', () => {
+    it('dobleClicNoDuplicaPeticion', () => {
     const respuesta = new Subject<Envio>();
     enviosServiceMock.actualizarEstado.and.returnValue(respuesta.asObservable());
     mostrar([envioEn('ACEPTADO', 15)]);
@@ -728,15 +772,117 @@ describe('Shipments Component', () => {
   it('ningunBotonDeAccionMuestraNombreTecnico', () => {
     const tecnico = /\b(CREADO|ACEPTADO|EN_BODEGA|EN_RUTA|ENTREGADO|CANCELADO)\b/;
     const estados = ['CREADO', 'ACEPTADO', 'EN_BODEGA', 'EN_RUTA', 'ENTREGADO', 'CANCELADO'];
-    mostrar(estados.map((e, i) => envioEn(e, 20 + i)));
+    const envios = estados.map((e, i) => envioEn(e, 20 + i));
+    mostrar(envios);
     const textos = qa('.acciones-estado > button').map((b) => b.nativeElement.textContent as string);
-    for (const disparador of qa('.boton-mas-acciones')) {
-      (disparador.nativeElement as HTMLButtonElement).click();
+    for (const envio of envios) {
+      clic('#codigo-envio-' + envio.id);
+      textos.push(...qa('app-detalle-envio button').map((b) => b.nativeElement.textContent as string));
+      component.cerrarDetalle();
       fixture.detectChanges();
-      textos.push(...qa('.menu-acciones button').map((b) => b.nativeElement.textContent as string));
     }
     expect(textos.length).toBeGreaterThan(0);
     for (const t of textos) expect(t).not.toMatch(tecnico);
   });
 
+});
+
+describe('Shipments parametro ?detalle=', () => {
+  let fixture: ComponentFixture<Shipments>;
+  let component: Shipments;
+  let enviosServiceMock: jasmine.SpyObj<EnviosService>;
+  let publicoServiceMock: jasmine.SpyObj<PublicoService>;
+  let sesionServiceMock: jasmine.SpyObj<SesionService>;
+  let notificationServiceMock: jasmine.SpyObj<NotificationService>;
+  let auditoriaServiceMock: jasmine.SpyObj<AuditoriaService>;
+  let rastreoServiceMock: jasmine.SpyObj<RastreoService>;
+  let mockParams: any;
+
+  const mockRegiones = [
+    { idRegion: 13, nombre: 'Metropolitana de Santiago', abreviatura: 'RM', capital: 'Santiago' }
+  ];
+  const mockSucursales = [
+    { id: 1, nombre: 'Sucursal Central', direccion: 'Alameda 100', telefono: '222', activa: true, regionId: 13 }
+  ];
+  const mockServicios = [
+    { id: 1, codigo: 'EXPRESS', nombre: 'Express', descripcion: '24h', tarifaBase: 3000, precioPorKg: 500 }
+  ];
+  const mockEnvios: Envio[] = [
+    {
+      id: 2,
+      codigoSeguimiento: 'RTX-2026-000002',
+      rutRemitente: '33333333-3',
+      rutDestinatario: '44444444-4',
+      direccionOrigen: 'Sucursal Central',
+      direccionDestino: 'Av. Marina 200',
+      pesoKg: 6.0,
+      estado: 'ACEPTADO',
+      fechaCreacion: '2026-10-19T12:00:00Z',
+      fechaActualizacion: '2026-10-19T12:00:00Z',
+      preregistro: null
+    }
+  ];
+
+  beforeEach(async () => {
+    mockParams = convertToParamMap({});
+    enviosServiceMock = jasmine.createSpyObj('EnviosService', ['listar', 'actualizarEstado', 'obtenerRegiones']);
+    publicoServiceMock = jasmine.createSpyObj('PublicoService', ['obtenerSucursales', 'obtenerServicios']);
+    sesionServiceMock = jasmine.createSpyObj('SesionService', ['tieneRol', 'obtenerUsuario']);
+    notificationServiceMock = jasmine.createSpyObj('NotificationService', ['success', 'error', 'warning']);
+    auditoriaServiceMock = jasmine.createSpyObj('AuditoriaService', ['obtenerTimelinePorEnvioYCodigo']);
+    rastreoServiceMock = jasmine.createSpyObj('RastreoService', ['consultarSeguimientoReal']);
+
+    enviosServiceMock.listar.and.returnValue(of(mockEnvios));
+    enviosServiceMock.obtenerRegiones.and.returnValue(of(mockRegiones as any));
+    publicoServiceMock.obtenerSucursales.and.returnValue(of(mockSucursales as any));
+    publicoServiceMock.obtenerServicios.and.returnValue(of(mockServicios as any));
+    sesionServiceMock.tieneRol.and.returnValue(true);
+    auditoriaServiceMock.obtenerTimelinePorEnvioYCodigo.and.returnValue(of({ envioId: 2, codigoSeguimiento: 'RTX-2026-000002', totalEventos: 0, timeline: [] }));
+    rastreoServiceMock.consultarSeguimientoReal.and.returnValue(of({ codigoSeguimiento: 'RTX-2026-000002', estadoActual: 'ACEPTADO', historial: [] } as any));
+
+    await TestBed.configureTestingModule({
+      imports: [Shipments],
+      providers: [
+        provideRouter([]),
+        { provide: EnviosService, useValue: enviosServiceMock },
+        { provide: PublicoService, useValue: publicoServiceMock },
+        { provide: SesionService, useValue: sesionServiceMock },
+        { provide: NotificationService, useValue: notificationServiceMock },
+        { provide: AuditoriaService, useValue: auditoriaServiceMock },
+        { provide: RastreoService, useValue: rastreoServiceMock },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              get queryParamMap() {
+                return mockParams;
+              }
+            }
+          }
+        }
+      ]
+    }).compileComponents();
+  });
+
+  it('parametroDetalleAbrePanel', () => {
+    mockParams = convertToParamMap({ detalle: 'rtx-2026-000002' });
+    fixture = TestBed.createComponent(Shipments);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(component.envioDetalle?.codigoSeguimiento).toBe('RTX-2026-000002');
+    expect(fixture.debugElement.query(By.css('app-detalle-envio'))).not.toBeNull();
+  });
+
+  it('parametroDetalleDesconocidoAvisaSinAbrir', () => {
+    for (const codigoInvalido of ['RX-NO-EXISTE', '<script>']) {
+      notificationServiceMock.warning.calls.reset();
+      mockParams = convertToParamMap({ detalle: codigoInvalido });
+      fixture = TestBed.createComponent(Shipments);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      expect(component.envioDetalle).toBeNull();
+      expect(fixture.debugElement.query(By.css('app-detalle-envio'))).toBeNull();
+      expect(notificationServiceMock.warning).toHaveBeenCalledOnceWith(jasmine.stringContaining(codigoInvalido));
+    }
+  });
 });

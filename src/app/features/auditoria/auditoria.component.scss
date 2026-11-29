@@ -515,6 +515,7 @@ $estado-cancelado-borde: #fecdd3;
       }
     }
 
+    &.item-ultimo .linea-conectora,
     &:last-child .linea-conectora {
       display: none;
     }

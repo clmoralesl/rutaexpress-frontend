@@ -245,6 +245,15 @@ export class RastreoService {
   };
 
   /**
+   * Consulta el seguimiento publico sin respaldo de demostracion; los errores HTTP se propagan al llamador.
+   */
+  public consultarSeguimientoReal(codigo: string): Observable<SeguimientoEnvio> {
+    const codigoNormalizado = codigo.trim().toUpperCase();
+    const url = `${this.baseUrl}/${encodeURIComponent(codigoNormalizado)}`;
+    return this.http.get<SeguimientoEnvio>(url);
+  }
+
+  /**
    * Consulta los datos de seguimiento publico de un envio por su codigo.
    * Prioriza la llamada HTTP al BFF; en caso de falta de conectividad local o nula respuesta
    * utiliza el dataset de demostracion correspondiente.

@@ -392,4 +392,24 @@ describe('AuditoriaComponent', () => {
 
     expect(auditoriaService.obtenerTimelinePorEnvio).toHaveBeenCalledWith(4);
   });
+
+  it('regresionFlujoGlobalMuestraCodigoYResponsable', () => {
+    fixture.detectChanges();
+    const articulos = fixture.nativeElement.querySelectorAll('.item-timeline');
+    expect(articulos.length).toBe(component.eventos().length);
+    const primerTexto = articulos[0].textContent as string;
+    expect(primerTexto).toContain(component.eventos()[0].codigoSeguimiento);
+    expect(primerTexto).toContain(component.eventos()[0].usuarioEmail);
+  });
+
+  it('regresionForenseMuestraPasosUuidYDetalles', () => {
+    component.inspeccionarEnvio(4);
+    fixture.detectChanges();
+    const texto = fixture.nativeElement.textContent as string;
+    expect(texto).toContain(`Paso 1 de ${component.timelineEnvio()!.totalEventos}`);
+    expect(texto).toContain(component.timelineEnvio()!.timeline[0].eventoId);
+    const primerEvento = component.timelineEnvio()!.timeline[0];
+    const primerDetalle = component.obtenerClavesDetalle(primerEvento)[0];
+    expect(texto).toContain(primerDetalle.etiqueta);
+  });
 });

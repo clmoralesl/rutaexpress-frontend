@@ -231,9 +231,18 @@
 
       <!-- Linea de Tiempo Cronologica Global -->
       @if (!cargando() && eventos().length > 0) {
-        <div class="timeline-cronologico" role="feed" aria-label="Lista cronologica de eventos de auditoria">
-          @for (evento of eventos(); track evento.id) {
-            <article class="item-timeline" [class]="'tipo-' + obtenerClaseEstado(evento.estadoNuevo)">
+        <div class="timeline-cronologico">
+          <app-linea-tiempo-envio
+            [hitos]="hitosGlobales()"
+            modo="trazabilidad"
+            etiqueta="Lista cronologica de eventos de auditoria"
+            [plantillaHito]="plantillaGlobal">
+          </app-linea-tiempo-envio>
+        </div>
+
+        <ng-template #plantillaGlobal let-hito let-indice="indice" let-primero="primero" let-ultimo="ultimo">
+          @if (eventos()[indice]; as evento) {
+            <article class="item-timeline" [class]="'tipo-' + obtenerClaseEstado(evento.estadoNuevo)" [class.item-ultimo]="ultimo">
 
               <!-- Nodo de la Linea de Tiempo con Iconografia -->
               <div class="nodo-timeline">
@@ -400,7 +409,7 @@
               </div>
             </article>
           }
-        </div>
+        </ng-template>
 
         <!-- Paginador del Flujo Global -->
         <nav class="barra-paginacion" aria-label="Navegacion de paginas de auditoria">
@@ -489,14 +498,23 @@
 
       <!-- Timeline Inmutable Forense Paso a Paso -->
       @if (!cargandoTimeline() && timelineEnvio() && timelineEnvio()!.timeline.length > 0) {
-        <div class="timeline-forense-pasos" role="feed" aria-label="Cadena inmutable del envio paso a paso">
-          @for (paso of timelineEnvio()!.timeline; track paso.id; let i = $index) {
-            <article class="paso-forense" [class.paso-final]="i === timelineEnvio()!.timeline.length - 1">
+        <div class="timeline-forense-pasos">
+          <app-linea-tiempo-envio
+            [hitos]="hitosForense()"
+            modo="trazabilidad"
+            etiqueta="Cadena inmutable del envio paso a paso"
+            [plantillaHito]="plantillaForense">
+          </app-linea-tiempo-envio>
+        </div>
+
+        <ng-template #plantillaForense let-hito let-indice="indice" let-primero="primero" let-ultimo="ultimo">
+          @if (timelineEnvio()!.timeline[indice]; as paso) {
+            <article class="paso-forense" [class.paso-final]="ultimo">
 
               <!-- Indicador de Paso y Conector -->
               <div class="columna-nodo-paso">
                 <div class="numero-paso-badge" [class]="obtenerClaseEstado(paso.estadoNuevo)">
-                  {{ i + 1 }}
+                  {{ indice + 1 }}
                 </div>
                 <div class="linea-paso-conectora"></div>
               </div>
@@ -505,7 +523,7 @@
               <div class="tarjeta-paso-forense">
                 <div class="cabecera-paso">
                   <div class="titulo-paso">
-                    <span class="etiqueta-paso-numero">Paso {{ i + 1 }} de {{ timelineEnvio()!.totalEventos }}</span>
+                    <span class="etiqueta-paso-numero">Paso {{ indice + 1 }} de {{ timelineEnvio()!.totalEventos }}</span>
                     <h3 class="nombre-evento-paso">Transicion hacia {{ obtenerEtiquetaEstado(paso.estadoNuevo) }}</h3>
                   </div>
 
@@ -578,7 +596,7 @@
               </div>
             </article>
           }
-        </div>
+        </ng-template>
       }
     </section>
   }

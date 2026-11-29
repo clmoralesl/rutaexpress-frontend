@@ -13,6 +13,8 @@ import {
 import { EmptyStateComponent } from '../../shared/feedback/empty-state.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
+import { LineaTiempoEnvioComponent } from '../../shared/components/linea-tiempo-envio/linea-tiempo-envio.component';
+import { hitosDesdeAuditoria } from '../../shared/components/linea-tiempo-envio/hitos-linea-tiempo';
 
 @Component({
   selector: 'app-auditoria',
@@ -23,7 +25,8 @@ import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
     ReactiveFormsModule,
     RouterModule,
     SkeletonComponent,
-    EmptyStateComponent
+    EmptyStateComponent,
+    LineaTiempoEnvioComponent
   ],
   templateUrl: './auditoria.component.html',
   styleUrls: ['./auditoria.component.scss']
@@ -37,6 +40,7 @@ export class AuditoriaComponent implements OnInit {
 
   // Estado del flujo global
   readonly eventos = signal<EventoAuditoria[]>([]);
+  readonly hitosGlobales = computed(() => hitosDesdeAuditoria(this.eventos()));
   readonly cargando = signal<boolean>(true);
   readonly origenDatos = signal<'ORACLE_DB' | 'CONTINGENCIA'>('CONTINGENCIA');
 
@@ -55,6 +59,7 @@ export class AuditoriaComponent implements OnInit {
 
   // Estado de vista forense por envio especifico
   readonly timelineEnvio = signal<TimelineEnvio | null>(null);
+  readonly hitosForense = computed(() => hitosDesdeAuditoria(this.timelineEnvio()?.timeline));
   readonly envioSeleccionadoId = signal<number | null>(null);
   readonly cargandoTimeline = signal<boolean>(false);
 

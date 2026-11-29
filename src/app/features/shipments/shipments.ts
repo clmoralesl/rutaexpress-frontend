@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -23,11 +23,12 @@ import {
   ACCIONES_ENVIO,
   AccionEnvio,
   accionPrincipal,
-  accionesSecundarias,
   accionesDisponibles,
   etiquetaEstado,
   claseEstado
 } from '../../core/utils/acciones-envio';
+import { ModoLineaTiempo } from '../../shared/components/linea-tiempo-envio/hitos-linea-tiempo';
+import { DetalleEnvioComponent } from './components/detalle-envio/detalle-envio.component';
 import { medidasCompletasONinguna } from '../../core/utils/medidas.validator';
 import { construirSolicitudPreregistro } from '../../core/utils/preregistro.util';
 import { ConfirmDialogComponent } from '../../shared/feedback/confirm-dialog.component';
@@ -52,6 +53,7 @@ import { CancelacionModalComponent } from './components/cancelacion-modal/cancel
     EtiquetaModalComponent,
     AceptacionModalComponent,
     CancelacionModalComponent,
+    DetalleEnvioComponent,
     AyudaPlegableComponent
   ],
   templateUrl: './shipments.html',
@@ -76,10 +78,12 @@ export class Shipments implements OnInit {
   envioPendiente: Envio | null = null;
   accionPendiente: AccionEnvio | null = null;
   envioEnProceso: number | null = null;
-  menuAbiertoId: number | null = null;
+  envioDetalle: Envio | null = null;
+  recargaDetalle = 0;
+  private parametroDetalleResuelto = false;
 
   readonly accionPrincipal = accionPrincipal;
-  readonly accionesSecundarias = accionesSecundarias;
+
   readonly accionesDisponibles = accionesDisponibles;
   readonly etiquetaEstado = etiquetaEstado;
   readonly claseEstado = claseEstado;
@@ -296,6 +300,11 @@ export class Shipments implements OnInit {
     this.enviosService.listar(filtros).subscribe({
       next: (envios) => {
         this.envios = envios;
+        if (this.envioDetalle) {
+          const fresco = envios.find((e) => e.id === this.envioDetalle!.id);
+          if (fresco) this.envioDetalle = fresco;
+        }
+        this.resolverParametroDetalleInicial();
         this.cargando = false;
       },
       error: (err) => {
@@ -375,9 +384,14 @@ export class Shipments implements OnInit {
   cerrarAceptacion(): void {
     this.aceptacionModalVisible = false;
     this.envioSeleccionadoAceptacion = null;
+    this.enfocarTituloDetalleSiAplica();
   }
 
-  alAceptarEnvio(): void {
+  alAceptarEnvio(envioActualizado?: Envio): void {
+    if (envioActualizado && this.envioDetalle?.id === envioActualizado.id) {
+      this.envioDetalle = envioActualizado;
+      this.recargaDetalle++;
+    }
     this.cargarEnvios();
   }
 
@@ -389,41 +403,105 @@ export class Shipments implements OnInit {
   cerrarCancelacion(): void {
     this.cancelacionModalVisible = false;
     this.envioSeleccionadoCancelacion = null;
+    this.enfocarTituloDetalleSiAplica();
   }
 
-  alCancelarEnvio(envio: Envio): void {
+  alCancelarEnvio(envioActualizado: Envio): void {
     this.cerrarCancelacion();
     const accion = ACCIONES_ENVIO.find((a) => a.id === 'cancelar')!;
-    this.mensaje = accion.mensajeExito(envio.codigoSeguimiento);
+    this.mensaje = accion.mensajeExito(envioActualizado.codigoSeguimiento);
     this.notifications.success(this.mensaje);
+    if (this.envioDetalle?.id === envioActualizado.id) {
+      this.envioDetalle = envioActualizado;
+      this.recargaDetalle++;
+    }
     this.cargarEnvios();
+  }
+
+  abrirDetalle(envio: Envio): void {
+    this.envioDetalle = envio;
+    this.router.navigate([], {
+      queryParams: { detalle: envio.codigoSeguimiento },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
+
+  cerrarDetalle(): void {
+    const idCerrado = this.envioDetalle?.id;
+    this.envioDetalle = null;
+    this.router.navigate([], {
+      queryParams: { detalle: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+    setTimeout(() => {
+      if (idCerrado) {
+        const boton = document.getElementById(`codigo-envio-${idCerrado}`);
+        if (boton) {
+          boton.focus();
+          return;
+        }
+      }
+      document.getElementById('titulo-listado')?.focus();
+    }, 0);
+  }
+
+  modoDetalle(): ModoLineaTiempo {
+    return this.sesionService.tieneRol('ADMIN', 'DESPACHADOR', 'OPERADOR') ? 'trazabilidad' : 'publico';
+  }
+
+  puedeVerTrazabilidadCompleta(): boolean {
+    return this.sesionService.tieneRol('ADMIN');
+  }
+
+  hayModalAbierto(): boolean {
+    return (
+      this.confirmacionVisible ||
+      this.aceptacionModalVisible ||
+      this.cancelacionModalVisible ||
+      this.etiquetaModalVisible
+    );
+  }
+
+  alSolicitarAccionDesdeDetalle(accion: AccionEnvio): void {
+    if (!this.envioDetalle) return;
+    this.solicitarAccion(this.envioDetalle, accion);
+  }
+
+  private resolverParametroDetalleInicial(): void {
+    if (this.parametroDetalleResuelto) return;
+    this.parametroDetalleResuelto = true;
+
+    const codigoParam = this.route.snapshot.queryParamMap.get('detalle');
+    if (!codigoParam) return;
+
+    const normalizado = codigoParam.trim().toUpperCase();
+    const esValido = /^[A-Z0-9-]{1,40}$/.test(normalizado);
+
+    if (esValido) {
+      const encontrado = this.envios.find((e) => e.codigoSeguimiento.toUpperCase() === normalizado);
+      if (encontrado) {
+        this.abrirDetalle(encontrado);
+        return;
+      }
+    }
+    this.notifications.warning(`No encontramos el envío ${codigoParam} entre los envíos que puedes ver.`);
+  }
+
+  private enfocarTituloDetalleSiAplica(): void {
+    if (this.envioDetalle) {
+      setTimeout(() => {
+        document.getElementById('titulo-detalle')?.focus();
+      }, 0);
+    }
   }
 
   alDesactualizado(): void {
     this.cargarEnvios();
   }
 
-  alternarMenu(envioId: number): void {
-    this.menuAbiertoId = this.menuAbiertoId === envioId ? null : envioId;
-  }
-
-  @HostListener('document:keydown.escape')
-  alPresionarEscape(): void {
-    if (this.menuAbiertoId === null || this.confirmacionVisible) return;
-    const id = this.menuAbiertoId;
-    this.menuAbiertoId = null;
-    document.getElementById(`mas-acciones-${id}`)?.focus();
-  }
-
-  @HostListener('document:click', ['$event'])
-  alHacerClicEnDocumento(evento: MouseEvent): void {
-    if (this.menuAbiertoId === null) return;
-    const objetivo = evento.target as HTMLElement | null;
-    if (!objetivo?.closest('.mas-acciones')) this.menuAbiertoId = null;
-  }
-
   solicitarAccion(envio: Envio, accion: AccionEnvio): void {
-    this.menuAbiertoId = null;
     if (this.envioEnProceso !== null) return;
     if (accion.mecanismo === 'ACEPTACION') {
       this.abrirAceptacion(envio);
@@ -448,6 +526,7 @@ export class Shipments implements OnInit {
     this.confirmacionVisible = false;
     this.envioPendiente = null;
     this.accionPendiente = null;
+    this.enfocarTituloDetalleSiAplica();
   }
 
   confirmarCambio(): void {
@@ -460,10 +539,14 @@ export class Shipments implements OnInit {
     this.envioEnProceso = envio.id;
 
     this.enviosService.actualizarEstado(envio.id, accion.hacia).subscribe({
-      next: () => {
+      next: (envioActualizado) => {
         this.envioEnProceso = null;
-        this.mensaje = accion.mensajeExito(envio.codigoSeguimiento);
+        this.mensaje = accion.mensajeExito(envioActualizado.codigoSeguimiento);
         this.notifications.success(this.mensaje);
+        if (this.envioDetalle?.id === envioActualizado.id) {
+          this.envioDetalle = envioActualizado;
+          this.recargaDetalle++;
+        }
         this.cargarEnvios();
       },
       error: (err) => {
@@ -505,6 +588,7 @@ export class Shipments implements OnInit {
   cerrarEtiqueta(): void {
     this.etiquetaModalVisible = false;
     this.envioSeleccionadoEtiqueta = null;
+    this.enfocarTituloDetalleSiAplica();
   }
 
   reintentarEncolado(envio: Envio): void {

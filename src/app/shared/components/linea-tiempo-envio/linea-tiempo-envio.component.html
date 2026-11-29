@@ -1,0 +1,41 @@
+@if (hitosVisibles.length > 0) {
+  <ol class="timeline-movimientos" [attr.aria-label]="etiqueta">
+    @for (hito of hitosVisibles; track hito.clave; let idx = $index; let total = $count; let primero = $first; let ultimo = $last) {
+      <li [class.item-timeline]="!plantillaHito" [class.item-con-plantilla]="plantillaHito !== null" [class.primero]="primero" [class.ultimo]="ultimo">
+        @if (plantillaHito) {
+          <ng-container
+            [ngTemplateOutlet]="plantillaHito"
+            [ngTemplateOutletContext]="{ $implicit: hito, indice: idx, total: total, primero: primero, ultimo: ultimo }">
+          </ng-container>
+        } @else {
+          <div class="marcador-timeline" aria-hidden="true"></div>
+          <div class="cuerpo-evento">
+            <div class="cabecera-evento">
+              <span class="estado-evento">{{ hito.titulo }}</span>
+              <time class="fecha-evento" [attr.datetime]="hito.fecha">
+                @if (hito.fecha) {
+                  {{ hito.fecha | date:'dd/MM/yyyy HH:mm' }}
+                } @else {
+                  Sin fecha registrada
+                }
+              </time>
+            </div>
+            @if (hito.descripcion) {
+              <p class="descripcion-evento">{{ hito.descripcion }}</p>
+            }
+            @if (modo === 'trazabilidad') {
+              @if (hito.motivoCancelacion) {
+                <p class="motivo-cancelacion">Motivo: {{ hito.motivoCancelacion }}</p>
+              }
+              @if (hito.responsable) {
+                <p class="responsable-evento">{{ hito.responsable.email }} ({{ hito.responsable.rol }})</p>
+              }
+            }
+          </div>
+        }
+      </li>
+    }
+  </ol>
+} @else {
+  <p class="sin-historial">{{ textoVacio }}</p>
+}
