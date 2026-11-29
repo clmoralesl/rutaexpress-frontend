@@ -1,3 +1,4 @@
+import { MotivoCancelacion } from '../utils/acciones-envio';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -84,6 +85,12 @@ export interface CrearEnvioRequest {
   destinatarioEmail?: string;
 }
 
+
+export interface CancelarEnvioRequest {
+  motivo: MotivoCancelacion;
+  detalle?: string;
+}
+
 export interface AceptarEnvioRequest {
   pesoVerificadoKg: number;
   largoCm?: number;
@@ -132,6 +139,10 @@ export class EnviosService {
 
   aceptar(id: number, request: AceptarEnvioRequest): Observable<Envio> {
     return this.http.post<Envio>(`${this.apiUrl}/${id}/aceptacion`, request);
+  }
+
+  cancelar(id: number, request: CancelarEnvioRequest): Observable<Envio> {
+    return this.http.post<Envio>(`${this.apiUrl}/${id}/cancelacion`, request);
   }
 
   actualizarEstado(id: number, estado: string): Observable<Envio> {

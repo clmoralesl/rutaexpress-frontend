@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-export type ContextoError = 'cotizacion' | 'preregistro' | 'aceptacion' | 'cambioEstado';
+export type ContextoError = 'cotizacion' | 'preregistro' | 'aceptacion' | 'cambioEstado' | 'cancelacion';
 export interface ErrorTraducido { mensaje: string; detalles: string[]; reintentarEnSegundos: number | null; }
 
 export const ESPERA_POR_DEFECTO_SEGUNDOS = 60;
@@ -19,6 +19,7 @@ const MENSAJES_POR_CODIGO: Record<string, string> = {
   ENVIO_SIN_SERVICIO: 'Este envío se registró antes del pre-registro con sucursal y servicio; no admite aceptación.',
   ENVIO_SIN_PRECIO_FINAL: 'El envío debe aceptarse en la sucursal antes de avanzar.',
   ENVIO_BLOQUEADO: 'Otra persona está modificando este envío. Espera unos segundos e intenta nuevamente.',
+  ENVIO_NO_CANCELABLE: 'El envío ya no se puede cancelar porque cambió de estado. La lista se actualizó.',
   CATALOGO_NO_DISPONIBLE: 'El servicio de tarifas no está disponible en este momento. Intenta nuevamente en unos minutos.'
 };
 const UNIDAD_LIMITE: Record<string, string> = { PESO_EXCEDE_LIMITE: 'kg', DIMENSION_EXCEDE_LIMITE: 'cm' };

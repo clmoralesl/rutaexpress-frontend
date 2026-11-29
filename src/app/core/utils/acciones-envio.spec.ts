@@ -1,6 +1,7 @@
 import {
   ACCIONES_ENVIO, accionesDisponibles, accionesSecundarias, accionPrincipal,
-  claseEstado, etiquetaEstado, transicionesPermitidas
+  claseEstado, etiquetaEstado, transicionesPermitidas,
+  efectosCancelacion, EFECTO_DEVUELVE_CUPO, MOTIVOS_CANCELACION
 } from './acciones-envio';
 
 const TECNICO = /\b(CREADO|ACEPTADO|EN_BODEGA|EN_RUTA|ENTREGADO|CANCELADO)\b/;
@@ -63,9 +64,17 @@ describe('acciones-envio', () => {
     expect(ACCIONES_ENVIO.filter((a) => !a.principal).map((a) => a.id)).toEqual(['cancelar']);
   });
 
-  it('cancelarNoPrometeDevolverCupo', () => {
-    const cancelar = ACCIONES_ENVIO.find((a) => a.id === 'cancelar')!;
-    for (const e of cancelar.efectos) expect(e).not.toMatch(/cupo|capacidad/i);
+  it('cancelarPrometeCupoSoloSiFueAceptado', () => {
+    expect(efectosCancelacion('CREADO').join(' ')).not.toMatch(/cupo|capacidad/i);
+    expect(efectosCancelacion('ACEPTADO')).toContain(EFECTO_DEVUELVE_CUPO);
+    expect(efectosCancelacion('EN_BODEGA')).toContain(EFECTO_DEVUELVE_CUPO);
+  });
+  it('motivosCoincidenConElBackend', () => {
+    expect(MOTIVOS_CANCELACION.map((m) => m.codigo)).toEqual(['CLIENTE_DESISTE', 'DATOS_INCORRECTOS',
+      'PAQUETE_NO_ADMITIDO', 'NO_PRESENTADO_EN_SUCURSAL', 'DIRECCION_INVALIDA', 'OTRO']);
+  });
+  it('cancelarUsaMecanismoDeCancelacion', () => {
+    expect(ACCIONES_ENVIO.find((a) => a.id === 'cancelar')!.mecanismo).toBe('CANCELACION');
   });
 
   it('etiquetaYClaseDeEstado', () => {

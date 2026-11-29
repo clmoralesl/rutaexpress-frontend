@@ -3,6 +3,20 @@ import { Envio } from '../services/envios.service';
 export type EstadoEnvio = 'CREADO' | 'ACEPTADO' | 'EN_BODEGA' | 'EN_RUTA' | 'ENTREGADO' | 'CANCELADO';
 export type IdAccionEnvio = 'aceptar' | 'recibir-en-bodega' | 'despachar-a-ruta' | 'confirmar-entrega' | 'cancelar';
 
+export type MotivoCancelacion = 'CLIENTE_DESISTE' | 'DATOS_INCORRECTOS' | 'PAQUETE_NO_ADMITIDO'
+  | 'NO_PRESENTADO_EN_SUCURSAL' | 'DIRECCION_INVALIDA' | 'OTRO';
+
+export const MOTIVOS_CANCELACION: readonly { codigo: MotivoCancelacion; texto: string }[] = [
+  { codigo: 'CLIENTE_DESISTE', texto: 'El cliente desiste del envío' },
+  { codigo: 'DATOS_INCORRECTOS', texto: 'Datos del envío incorrectos' },
+  { codigo: 'PAQUETE_NO_ADMITIDO', texto: 'Paquete no admitido (contenido, tamaño o embalaje)' },
+  { codigo: 'NO_PRESENTADO_EN_SUCURSAL', texto: 'El paquete no se entregó en la sucursal' },
+  { codigo: 'DIRECCION_INVALIDA', texto: 'Dirección de destino inválida o sin cobertura' },
+  { codigo: 'OTRO', texto: 'Otro motivo' }
+];
+
+export const EFECTO_DEVUELVE_CUPO = 'Devuelve un cupo a la capacidad del servicio.';
+
 export interface EstadoVisible { readonly valor: EstadoEnvio; readonly etiqueta: string; readonly clase: string; }
 
 export interface AccionEnvio {
@@ -14,8 +28,8 @@ export interface AccionEnvio {
   readonly efectos: readonly string[];
   readonly principal: boolean;
   readonly destructiva: boolean;
-  /** ACEPTACION abre el formulario de aceptacion (POST /aceptacion); PUT usa actualizarEstado. */
-  readonly mecanismo: 'ACEPTACION' | 'PUT';
+  /** ACEPTACION abre el formulario de aceptacion (POST /aceptacion); CANCELACION abre cancelacion-modal; PUT usa actualizarEstado. */
+  readonly mecanismo: 'ACEPTACION' | 'PUT' | 'CANCELACION';
   readonly frase: (codigo: string) => string;
   readonly mensajeExito: (codigo: string) => string;
 }
@@ -59,7 +73,7 @@ export const ACCIONES_ENVIO: readonly AccionEnvio[] = [
   {
     id: 'cancelar', desde: ['CREADO', 'ACEPTADO', 'EN_BODEGA'], hacia: 'CANCELADO', verbo: 'Cancelar envío', textoConfirmar: 'Sí, cancelar envío',
     efectos: ['El envío queda cerrado y no se puede reactivar.', 'No se envían avisos por correo.'],
-    principal: false, destructiva: true, mecanismo: 'PUT',
+    principal: false, destructiva: true, mecanismo: 'CANCELACION',
     frase: (c) => `Cancelar el envío ${c}`, mensajeExito: (c) => `Envío ${c} cancelado.`
   }
 ];
@@ -69,6 +83,11 @@ type EnvioConAcciones = Pick<Envio, 'estado' | 'preregistro'>;
 function admite(accion: AccionEnvio, envio: EnvioConAcciones): boolean {
   if (!(accion.desde as readonly string[]).includes(envio.estado)) return false;
   return accion.mecanismo !== 'ACEPTACION' || !!envio.preregistro?.servicioId;
+}
+
+export function efectosCancelacion(estado: string): string[] {
+  const base = [...ACCIONES_ENVIO.find((a) => a.id === 'cancelar')!.efectos];
+  return estado === 'ACEPTADO' || estado === 'EN_BODEGA' ? [EFECTO_DEVUELVE_CUPO, ...base] : base;
 }
 
 export function accionesDisponibles(envio: EnvioConAcciones): AccionEnvio[] {
