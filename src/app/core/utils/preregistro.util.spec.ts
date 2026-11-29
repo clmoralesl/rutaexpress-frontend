@@ -33,4 +33,16 @@ describe('construirSolicitudPreregistro', () => {
     const s = construirSolicitudPreregistro({ ...base, medidas: { largoCm: 30, anchoCm: null, altoCm: null } }, false);
     expect('largoCm' in s).toBeFalse();
   });
+
+  it('envia destinatarioEmail recortado para CLIENTE y personal', () => {
+    for (const personal of [false, true]) {
+      expect(construirSolicitudPreregistro({ ...base, destinatarioEmail: ' ana@correo.cl ' }, personal).destinatarioEmail).toBe('ana@correo.cl');
+    }
+  });
+
+  it('no envia destinatarioEmail vacio o solo espacios', () => {
+    for (const valor of ['', '   ', null]) {
+      expect('destinatarioEmail' in construirSolicitudPreregistro({ ...base, destinatarioEmail: valor }, false)).toBeFalse();
+    }
+  });
 });

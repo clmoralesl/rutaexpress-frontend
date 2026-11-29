@@ -386,6 +386,7 @@ describe('Shipments Component', () => {
         pesoKg: 3.5,
         medidas: { largoCm: null, anchoCm: null, altoCm: null },
         remitenteEmail: rol === 'CLIENTE' ? '' : 'admin@rutaexpress.cl',
+        destinatarioEmail: '',
         destino: {
           idRegion: 13,
           idComuna: 13101,
@@ -535,5 +536,15 @@ describe('Shipments Component', () => {
         expect(el).withContext(`El elemento #${id} referenciado por #${idCampo} debe existir en el DOM`).toBeTruthy();
       }
     }
+  });
+
+  it('destinatarioEmail es opcional pero debe ser un correo valido', () => {
+    const control = component.formularioEnvio.get('destinatarioEmail')!;
+    control.setValue('');
+    expect(control.valid).toBeTrue();
+    control.setValue('no-es-un-correo');
+    expect(control.valid).toBeFalse();
+    control.setValue('a'.repeat(250) + '@b.cl');
+    expect(control.hasError('maxlength')).toBeTrue();
   });
 });
