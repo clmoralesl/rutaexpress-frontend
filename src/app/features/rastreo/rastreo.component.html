@@ -194,32 +194,38 @@
           </article>
 
           <!-- Tarjeta de Codigo QR y Compartir -->
-          <aside class="tarjeta-qr">
-            <h3 class="titulo-subseccion">Código QR de Seguimiento</h3>
-            <p class="descripcion-qr">
-              Escanea este código con la cámara de tu smartphone para abrir este seguimiento al instante en tu móvil.
-            </p>
+          @if (qrSvg()) {
+            <aside class="tarjeta-qr">
+              <h3 class="titulo-subseccion">Código QR de Seguimiento</h3>
+              <p class="descripcion-qr">
+                Escanea este código con la cámara de tu smartphone para abrir este seguimiento al instante en tu móvil.
+              </p>
 
-            <div class="contenedor-qr-svg" [innerHTML]="qrSvg()"></div>
+              <div
+                class="contenedor-qr-svg"
+                role="img"
+                [attr.aria-label]="'Código QR que enlaza al seguimiento del envío ' + envio.codigoSeguimiento"
+                [innerHTML]="qrSvg()"></div>
 
-            <div class="acciones-compartir">
-              <button
-                type="button"
-                class="boton-accion-secundario"
-                (click)="copiarEnlace()"
-                title="Copiar enlace directo al portapapeles">
-                Copiar Enlace
-              </button>
+              <div class="acciones-compartir">
+                <button
+                  type="button"
+                  class="boton-accion-secundario"
+                  (click)="copiarEnlace()"
+                  title="Copiar enlace directo al portapapeles">
+                  Copiar Enlace
+                </button>
 
-              <button
-                type="button"
-                class="boton-accion-secundario"
-                (click)="imprimir()"
-                title="Imprimir comprobante de rastreo">
-                Imprimir Comprobante
-              </button>
-            </div>
-          </aside>
+                <button
+                  type="button"
+                  class="boton-accion-secundario"
+                  (click)="imprimir()"
+                  title="Imprimir comprobante de rastreo">
+                  Imprimir Comprobante
+                </button>
+              </div>
+            </aside>
+          }
         </div>
 
         <!-- Historial Cronologico de Movimientos -->

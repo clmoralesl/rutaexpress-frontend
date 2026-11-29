@@ -2,7 +2,17 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Envio } from '../../../../core/services/envios.service';
-import { generarCodigoBarrasSvg, generarQrSvg } from '../../../../core/utils/etiqueta.util';
+import { ServicioPublico, SucursalPublica } from '../../../../core/services/publico.service';
+import { generarCodigoBarrasSvg } from '../../../../core/utils/etiqueta.util';
+import {
+  SERVICIO_NO_DISPONIBLE,
+  SUCURSAL_NO_DISPONIBLE,
+  construirUrlRastreo,
+  esCodigoSeguimientoValido,
+  resolverNombreServicio,
+  resolverSucursal
+} from '../../../../core/utils/guia-preregistro.util';
+import { generarQrSvg } from '../../../../core/utils/qr.util';
 
 @Component({
   selector: 'app-etiqueta-modal',
@@ -16,6 +26,8 @@ export class EtiquetaModalComponent implements OnChanges {
   @Input() visible = false;
   @Input() envio: Envio | null = null;
   @Input() encoladoRabbitMQ = false;
+  @Input() sucursales: SucursalPublica[] = [];
+  @Input() servicios: ServicioPublico[] = [];
 
   @Output() cerrar = new EventEmitter<void>();
   @Output() reintentarEncolado = new EventEmitter<Envio>();
@@ -28,19 +40,20 @@ export class EtiquetaModalComponent implements OnChanges {
   constructor(private sanitizer: DomSanitizer) {}
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ((changes['envio'] || changes['visible']) && this.envio) {
+    if ((changes['envio'] || changes['visible'] || changes['sucursales'] || changes['servicios']) && this.envio) {
       this.actualizarGraficosEtiqueta();
     }
   }
 
   actualizarGraficosEtiqueta(): void {
-    if (!this.envio) {
+    if (!this.envio || !esCodigoSeguimientoValido(this.envio.codigoSeguimiento)) {
       this.codigoBarrasSvg = null;
       this.qrSvg = null;
+      this.urlSeguimiento = '';
       return;
     }
 
-    const codigo = this.envio.codigoSeguimiento || 'RTX-000000';
+    const codigo = this.envio.codigoSeguimiento;
     this.fechaEmision = new Date().toLocaleString('es-CL', {
       year: 'numeric',
       month: '2-digit',
@@ -50,23 +63,27 @@ export class EtiquetaModalComponent implements OnChanges {
     });
 
     const host = typeof window !== 'undefined' ? window.location.origin : 'https://rutaexpress.cl';
-    this.urlSeguimiento = `${host}/rastreo/${codigo}`;
+    const url = construirUrlRastreo(host, codigo);
 
-    const rawBarcodeSvg = generarCodigoBarrasSvg(codigo, 340, 56, true);
+    const rawBarcodeSvg = generarCodigoBarrasSvg(codigo, 340, 56, false);
     this.codigoBarrasSvg = this.sanitizer.bypassSecurityTrustHtml(rawBarcodeSvg);
 
-    const rawQrSvg = generarQrSvg(this.urlSeguimiento, 140);
-    this.qrSvg = this.sanitizer.bypassSecurityTrustHtml(rawQrSvg);
+    if (url) {
+      this.urlSeguimiento = url;
+      const rawQrSvg = generarQrSvg(url, 140);
+      this.qrSvg = this.sanitizer.bypassSecurityTrustHtml(rawQrSvg);
+    } else {
+      this.urlSeguimiento = '';
+      this.qrSvg = null;
+    }
   }
 
-  obtenerServicioEstimado(): string {
-    if (this.envio?.servicioNombre) {
-      return this.envio.servicioNombre.toUpperCase();
-    }
-    if (this.envio && this.envio.pesoKg > 5) {
-      return 'EXPRESS CARGA CONSOLIDADA';
-    }
-    return 'EXPRESS ESTANDAR 24H';
+  nombreServicio(): string {
+    return (resolverNombreServicio(this.envio?.preregistro?.servicioId, this.servicios) ?? SERVICIO_NO_DISPONIBLE).toUpperCase();
+  }
+
+  nombreSucursal(): string {
+    return resolverSucursal(this.envio?.preregistro?.sucursalOrigenId, this.sucursales, [])?.nombre ?? SUCURSAL_NO_DISPONIBLE;
   }
 
   imprimir(): void {

@@ -1,0 +1,142 @@
+<main class="guia-preregistro-pagina">
+  <header class="encabezado-guia no-imprimir">
+    <h1 #tituloGuia tabindex="-1">Antes de llevar tu paquete</h1>
+    <p class="subtitulo-guia">
+      Revisa las indicaciones y lleva este comprobante con tu código de seguimiento a la sucursal seleccionada.
+    </p>
+  </header>
+
+  @if (estado() === 'cargando') {
+    <div class="estado-cargando" aria-live="polite">
+      <p>Cargando información del pre-registro...</p>
+    </div>
+  } @else if (estado() === 'no-encontrado') {
+    <div class="alerta-no-encontrado" role="alert">
+      <h2>Pre-registro no encontrado</h2>
+      <p>No encontramos este pre-registro entre tus envíos.</p>
+      <div class="acciones-error no-imprimir">
+        <a routerLink="/envios" class="btn btn-volver">Volver a mis envíos</a>
+      </div>
+    </div>
+  } @else if (estado() === 'listo' && envio(); as e) {
+    <!-- Comprobante Imprimible -->
+    <article class="comprobante" aria-label="Comprobante de pre-registro de envío">
+      <header class="comprobante-cabecera">
+        <div class="comprobante-marca">
+          <span class="marca-titulo">RUTAEXPRESS</span>
+          <span class="marca-sub">COMPROBANTE DE PRE-REGISTRO</span>
+        </div>
+        <div class="comprobante-emision">
+          <span class="emision-etiqueta">Emisión:</span>
+          <time class="emision-fecha">{{ fechaEmision }}</time>
+        </div>
+      </header>
+
+      <section class="comprobante-codigo">
+        <span class="etiqueta-campo">Código de seguimiento</span>
+        <strong class="codigo-seguimiento">{{ e.codigoSeguimiento }}</strong>
+      </section>
+
+      <section class="comprobante-qr-seccion">
+        @if (qrSvg()) {
+          <div
+            class="contenedor-qr"
+            role="img"
+            [attr.aria-label]="'Código QR que enlaza al seguimiento del envío ' + e.codigoSeguimiento"
+            [innerHTML]="qrSvg()">
+          </div>
+        } @else {
+          <div class="aviso-qr-no-disponible">
+            <p>Código QR no disponible.</p>
+            <code>{{ urlRastreo() ?? ('/rastreo/' + e.codigoSeguimiento) }}</code>
+          </div>
+        }
+      </section>
+
+      <section class="comprobante-grid-datos">
+        <div class="item-dato">
+          <span class="dato-etiqueta">Sucursal de admisión</span>
+          <strong class="dato-valor">{{ sucursal()?.nombre ?? SUCURSAL_NO_DISPONIBLE }}</strong>
+          @if (sucursal()?.direccion) {
+            <span class="dato-sub">{{ sucursal()?.direccion }}</span>
+          }
+          <span class="dato-horario">{{ sucursal()?.horario ?? HORARIO_NO_INFORMADO }}</span>
+        </div>
+
+        <div class="item-dato">
+          <span class="dato-etiqueta">Servicio</span>
+          <strong class="dato-valor">{{ servicio() ?? SERVICIO_NO_DISPONIBLE }}</strong>
+        </div>
+
+        <div class="item-dato">
+          <span class="dato-etiqueta">Peso declarado</span>
+          <strong class="dato-valor">{{ e.pesoKg }} kg</strong>
+        </div>
+
+        <div class="item-dato">
+          <span class="dato-etiqueta">Medidas declaradas</span>
+          <strong class="dato-valor">
+            @if (e.preregistro?.medidasDeclaradas; as m) {
+              {{ m.largoCm }} × {{ m.anchoCm }} × {{ m.altoCm }} cm
+            } @else {
+              No informadas
+            }
+          </strong>
+        </div>
+
+        <div class="item-dato item-precio">
+          <span class="dato-etiqueta">Precio estimado</span>
+          <strong class="dato-valor valor-precio" aria-describedby="ayuda-valor-referencial">
+            @if (e.preregistro?.precioEstimado; as pe) {
+              {{ formatearMonto(pe.totalClp) }}
+            } @else {
+              Precio estimado no disponible
+            }
+          </strong>
+          <span class="aviso-referencial-texto">{{ AVISO_REFERENCIAL }}</span>
+          <div class="no-imprimir">
+            <app-ayuda-plegable
+              idAyuda="ayuda-valor-referencial"
+              titulo="¿Por qué es un valor referencial?">
+              <p>{{ AVISO_REFERENCIAL }}</p>
+            </app-ayuda-plegable>
+          </div>
+        </div>
+      </section>
+    </article>
+
+    <!-- Instrucciones y Guia de Empaque -->
+    <section class="seccion-instrucciones no-imprimir">
+      <h2>Qué llevar</h2>
+      <ul class="lista-instrucciones">
+        <li>El paquete cerrado y sin rótulos antiguos.</li>
+        <li>El código de seguimiento (impreso o en el teléfono).</li>
+        <li>Tu cédula de identidad.</li>
+      </ul>
+    </section>
+
+    <section class="seccion-instrucciones no-imprimir">
+      <h2>Cómo empacar</h2>
+      <ul class="lista-instrucciones">
+        <li>Caja resistente del tamaño adecuado.</li>
+        <li>Relleno para objetos frágiles.</li>
+        <li>Cierre con cinta en todas las uniones.</li>
+        <li>Peso y medidas declarados: el valor final se confirma en sucursal.</li>
+      </ul>
+    </section>
+
+    <p class="aviso-referencial-pie no-imprimir">
+      Indicaciones referenciales. La sucursal puede pedir ajustes al recibir el paquete.
+    </p>
+
+    <footer class="acciones-guia no-imprimir">
+      <button
+        type="button"
+        class="btn btn-imprimir"
+        (click)="imprimir()">
+        Imprimir comprobante
+      </button>
+      <a routerLink="/envios" class="btn btn-volver">Volver a mis envíos</a>
+    </footer>
+  }
+</main>

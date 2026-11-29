@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { SesionService } from '../../core/auth/sesion.service';
 import {
@@ -53,6 +53,7 @@ export class Shipments implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   envios: Envio[] = [];
   regiones: Region[] = [];
@@ -67,8 +68,6 @@ export class Shipments implements OnInit {
   cargandoCatalogos = false;
   catalogosNoDisponibles = false;
   creandoEnvio = false;
-  codigoCreadoReciente = '';
-  resumenPreregistroReciente: { codigo: string; sucursal: string; precioEstimado: string } | null = null;
   error = '';
   mensaje = '';
 
@@ -322,22 +321,6 @@ export class Shipments implements OnInit {
     this.enviosService.crear(request).subscribe({
       next: (nuevoEnvio) => {
         this.creandoEnvio = false;
-        this.codigoCreadoReciente = nuevoEnvio.codigoSeguimiento;
-
-        const sucursalNombre = this.sucursales.find(
-          (s) => s.id === Number(formVal.sucursalOrigenId)
-        )?.nombre || `Sucursal #${formVal.sucursalOrigenId}`;
-
-        const precioEstTexto = nuevoEnvio.preregistro?.precioEstimado
-          ? this.formatearMonto(nuevoEnvio.preregistro.precioEstimado.totalClp)
-          : 'Precio estimado no disponible';
-
-        this.resumenPreregistroReciente = {
-          codigo: nuevoEnvio.codigoSeguimiento,
-          sucursal: sucursalNombre,
-          precioEstimado: precioEstTexto
-        };
-
         const msg = `Envío pre-registrado exitosamente. Código asignado: ${nuevoEnvio.codigoSeguimiento}`;
         this.mensaje = msg;
         this.notifications.success(msg);
@@ -359,7 +342,10 @@ export class Shipments implements OnInit {
           }
         });
         this.comunasDestino = [];
-        this.cargarEnvios();
+
+        this.router.navigate(['/envios/preregistro', nuevoEnvio.codigoSeguimiento], {
+          state: { envio: nuevoEnvio }
+        });
       },
       error: (err) => {
         this.creandoEnvio = false;

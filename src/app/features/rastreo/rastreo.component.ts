@@ -5,7 +5,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
-import { QrCodeUtil } from '../../shared/utils/qr-code.util';
+import { construirUrlRastreo } from '../../core/utils/guia-preregistro.util';
 import {
   EstadoSeguimiento,
   RastreoService,
@@ -93,13 +93,20 @@ export class RastreoComponent implements OnInit {
         this.seguimiento.set(resultado);
         this.cargando.set(false);
 
-        // Generar URL publica canonica y Codigo QR vectorial SVG
+        // Generar URL publica canonica y Codigo QR vectorial SVG bajo demanda
         const origin = window.location.origin;
-        const urlCompleta = `${origin}/rastreo/${encodeURIComponent(resultado.codigoSeguimiento)}`;
-        this.urlSeguimiento.set(urlCompleta);
-
-        const svgString = QrCodeUtil.generarSvg(urlCompleta, 190);
-        this.qrSvg.set(this.sanitizer.bypassSecurityTrustHtml(svgString));
+        const urlCompleta = construirUrlRastreo(origin, resultado.codigoSeguimiento);
+        this.urlSeguimiento.set(urlCompleta ?? '');
+        this.qrSvg.set(null);
+        if (urlCompleta) {
+          import('../../core/utils/qr.util')
+            .then(({ generarQrSvg }) => {
+              if (this.urlSeguimiento() === urlCompleta) {
+                this.qrSvg.set(this.sanitizer.bypassSecurityTrustHtml(generarQrSvg(urlCompleta, 190)));
+              }
+            })
+            .catch(() => this.qrSvg.set(null));
+        }
 
         // Actualizar URL sin recargar para compartir facilmente
         this.router.navigate(['/rastreo', resultado.codigoSeguimiento], { replaceUrl: true });

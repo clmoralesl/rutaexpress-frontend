@@ -23,3 +23,13 @@ html {
   scroll-padding-top: var(--navbar-alto, 64px);
 }
 
+/* ==========================================================================
+   Reglas Globales de Impresion (issue #118)
+   ========================================================================== */
+
+@media print {
+  app-toast,
+  .no-imprimir {
+    display: none !important;
+  }
+}

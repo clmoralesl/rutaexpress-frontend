@@ -58,7 +58,6 @@ export interface Envio {
   estado: string;
   fechaCreacion: string;
   fechaActualizacion: string;
-  servicioNombre?: string;
   remitenteNombre?: string;
   destinatarioNombre?: string;
   creadoPorEmail?: string | null;

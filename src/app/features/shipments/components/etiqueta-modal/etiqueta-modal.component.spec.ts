@@ -1,10 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EtiquetaModalComponent } from './etiqueta-modal.component';
-import { Envio } from '../../../../core/services/envios.service';
+import { DetallePreregistro, Envio } from '../../../../core/services/envios.service';
 
 describe('EtiquetaModalComponent', () => {
   let component: EtiquetaModalComponent;
   let fixture: ComponentFixture<EtiquetaModalComponent>;
+
+  const preregistroBase: DetallePreregistro = {
+    sucursalOrigenId: null,
+    servicioId: null,
+    medidasDeclaradas: null,
+    precioEstimado: null,
+    pesoVerificadoKg: null,
+    medidasVerificadas: null,
+    precioFinal: null,
+    fechaAceptacion: null
+  };
 
   const mockEnvio: Envio = {
     id: 1,
@@ -94,11 +105,36 @@ describe('EtiquetaModalComponent', () => {
     expect(component.reintentarEncolado.emit).toHaveBeenCalledWith(mockEnvio);
   });
 
-  it('debe calcular servicio correcto segun peso o servicioNombre', () => {
-    component.envio = { ...mockEnvio, pesoKg: 10 };
-    expect(component.obtenerServicioEstimado()).toBe('EXPRESS CARGA CONSOLIDADA');
+  it('etiquetaNoFabricaServicio', () => {
+    component.servicios = [];
+    component.envio = { ...mockEnvio, pesoKg: 12, preregistro: null };
+    expect(component.nombreServicio()).toBe('SERVICIO POR CONFIRMAR');
+    component.envio = { ...mockEnvio, pesoKg: 1, preregistro: null };
+    expect(component.nombreServicio()).toBe('SERVICIO POR CONFIRMAR');
+  });
 
-    component.envio = { ...mockEnvio, servicioNombre: 'Ultra Express Hoy' };
-    expect(component.obtenerServicioEstimado()).toBe('ULTRA EXPRESS HOY');
+  it('etiquetaUsaServicioYSucursalReales', () => {
+    component.servicios = [{ id: 7, codigo: 'EXP', nombre: 'Express 24 horas', descripcion: null, tarifaBase: 1, precioPorKg: 1 }];
+    component.sucursales = [{ id: 3, nombre: 'Sucursal Providencia', calle: 'A', numero: '1', complemento: null, idComuna: 1, horario: null }];
+    component.envio = { ...mockEnvio, preregistro: { ...preregistroBase, sucursalOrigenId: 3, servicioId: 7 } };
+    expect(component.nombreServicio()).toBe('EXPRESS 24 HORAS');
+    expect(component.nombreSucursal()).toBe('Sucursal Providencia');
+  });
+
+  it('etiquetaSinGraficosSiCodigoInvalido', () => {
+    component.envio = { ...mockEnvio, codigoSeguimiento: '<text>x</text>' };
+    component.actualizarGraficosEtiqueta();
+    expect(component.codigoBarrasSvg).toBeNull();
+    expect(component.qrSvg).toBeNull();
+  });
+
+  it('codigoDeBarrasSinTextoEmbebido', () => {
+    component.visible = true;
+    component.envio = { ...mockEnvio, codigoSeguimiento: 'RTX-2026-AB12CD' };
+    component.actualizarGraficosEtiqueta();
+    fixture.detectChanges();
+    const svg = fixture.nativeElement.querySelector('.barcode-svg-render svg');
+    expect(svg).withContext('el codigo de barras debe renderizarse').not.toBeNull();
+    expect(svg.querySelector('text')).toBeNull();
   });
 });

@@ -53,6 +53,11 @@ export const routes: Routes = [
     canActivate: [MsalGuard]
   },
   {
+    path: 'envios/preregistro/:codigo',
+    loadComponent: () => import('./features/shipments/guia-preregistro/guia-preregistro.component').then(m => m.GuiaPreregistroComponent),
+    canActivate: [MsalGuard]
+  },
+  {
     path: 'envios',
     loadComponent: () => import('./features/shipments/shipments').then(m => m.Shipments),
     canActivate: [MsalGuard]
