@@ -20,8 +20,8 @@ describe('EtiquetaModalComponent', () => {
   const mockEnvio: Envio = {
     id: 1,
     codigoSeguimiento: 'RE-2026-001',
-    rutRemitente: '15678901-2',
-    rutDestinatario: '18234567-8',
+    rutRemitente: '15678901-1',
+    rutDestinatario: '18234567-9',
     direccionOrigen: 'Av. Providencia 1234, Santiago',
     direccionDestino: 'Calle Los Aromos 456, Maipu',
     pesoKg: 2.5,
@@ -69,7 +69,7 @@ describe('EtiquetaModalComponent', () => {
 
     const remitente = fixture.nativeElement.querySelector('.caja-remitente');
     expect(remitente?.textContent).toContain('Acme SpA');
-    expect(remitente?.textContent).toContain('15678901-2');
+    expect(remitente?.textContent).toContain('15678901-1');
 
     const destinatario = fixture.nativeElement.querySelector('.caja-destinatario');
     expect(destinatario?.textContent).toContain('Juan Perez');

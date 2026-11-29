@@ -25,15 +25,16 @@
           <input
             id="rutRemitente"
             type="text"
-            placeholder="Ej: 12.345.678-9"
+            placeholder="Ej: 12.345.678-5"
             formControlName="rutRemitente">
 
           <small
+            id="error-rutRemitente"
             *ngIf="
               formularioEnvio.get('rutRemitente')?.touched &&
               formularioEnvio.get('rutRemitente')?.invalid
             ">
-            El RUT del remitente es obligatorio.
+            {{ formularioEnvio.get('rutRemitente')?.hasError('required') ? 'El RUT del remitente es obligatorio.' : 'El RUT del remitente no es válido.' }}
           </small>
         </div>
 
@@ -42,15 +43,16 @@
           <input
             id="rutDestinatario"
             type="text"
-            placeholder="Ej: 98.765.432-1"
+            placeholder="Ej: 98.765.432-5"
             formControlName="rutDestinatario">
 
           <small
+            id="error-rutDestinatario"
             *ngIf="
               formularioEnvio.get('rutDestinatario')?.touched &&
               formularioEnvio.get('rutDestinatario')?.invalid
             ">
-            El RUT del destinatario es obligatorio.
+            {{ formularioEnvio.get('rutDestinatario')?.hasError('required') ? 'El RUT del destinatario es obligatorio.' : 'El RUT del destinatario no es válido.' }}
           </small>
         </div>
 

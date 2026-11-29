@@ -30,6 +30,7 @@ import {
 import { ModoLineaTiempo } from '../../shared/components/linea-tiempo-envio/hitos-linea-tiempo';
 import { DetalleEnvioComponent } from './components/detalle-envio/detalle-envio.component';
 import { medidasCompletasONinguna } from '../../core/utils/medidas.validator';
+import { rutChilenoValidator } from '../../core/utils/rut.validator';
 import { construirSolicitudPreregistro } from '../../core/utils/preregistro.util';
 import { ConfirmDialogComponent } from '../../shared/feedback/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/feedback/empty-state.component';
@@ -121,8 +122,8 @@ export class Shipments implements OnInit {
 
   constructor() {
     this.formularioEnvio = this.fb.group({
-      rutRemitente: ['', Validators.required],
-      rutDestinatario: ['', Validators.required],
+      rutRemitente: ['', [Validators.required, rutChilenoValidator()]],
+      rutDestinatario: ['', [Validators.required, rutChilenoValidator()]],
       sucursalOrigenId: [0, [Validators.required, Validators.min(1)]],
       servicioId: [0, [Validators.required, Validators.min(1)]],
       pesoKg: [0, [Validators.required, Validators.min(0.01), Validators.max(500)]],

@@ -785,6 +785,86 @@ describe('Shipments Component', () => {
     for (const t of textos) expect(t).not.toMatch(tecnico);
   });
 
+  it('rutInvalidoMuestraMensajeDistintoDeObligatorio', () => {
+    const control = component.formularioEnvio.get('rutRemitente')!;
+    control.setValue('');
+    control.markAsTouched();
+    fixture.detectChanges();
+    const texto = () => fixture.debugElement.query(By.css('#error-rutRemitente')).nativeElement.textContent.trim();
+    expect(texto()).toBe('El RUT del remitente es obligatorio.');
+
+    control.setValue('12345678-9');
+    fixture.detectChanges();
+    expect(control.hasError('rutInvalido')).toBeTrue();
+    expect(texto()).toBe('El RUT del remitente no es válido.');
+
+    control.setValue('12.345.678-5');
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('#error-rutRemitente'))).toBeNull();
+  });
+
+  it('rutInvalidoNoEnviaElPreregistro', () => {
+    sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.includes('CLIENTE'));
+    component.configurarValidacionRemitenteEmail();
+
+    const envioCreadoMock: Envio = {
+      id: 10,
+      codigoSeguimiento: 'RTX-2026-NUEVO1',
+      rutRemitente: '11111111-1',
+      rutDestinatario: '12345678-5',
+      direccionOrigen: 'Sucursal Central',
+      direccionDestino: 'Moneda 1150',
+      pesoKg: 3.5,
+      estado: 'CREADO',
+      fechaCreacion: '2026-11-21T10:00:00Z',
+      fechaActualizacion: '2026-11-21T10:00:00Z',
+      preregistro: {
+        sucursalOrigenId: 1,
+        servicioId: 2,
+        medidasDeclaradas: null,
+        precioEstimado: {
+          zona: 'URBANA',
+          factorZona: 1.0,
+          tarifaBase: 3000,
+          precioPorKg: 500,
+          pesoFacturableKg: 3.5,
+          totalClp: 5700
+        },
+        pesoVerificadoKg: null,
+        medidasVerificadas: null,
+        precioFinal: null,
+        fechaAceptacion: null
+      }
+    };
+
+    enviosServiceMock.crear.and.returnValue(of(envioCreadoMock));
+
+    component.formularioEnvio.setValue({
+      rutRemitente: '11111111-1',
+      rutDestinatario: '12345678-9',
+      sucursalOrigenId: 1,
+      servicioId: 2,
+      pesoKg: 3.5,
+      medidas: { largoCm: null, anchoCm: null, altoCm: null },
+      remitenteEmail: '',
+      destinatarioEmail: '',
+      destino: {
+        idRegion: 13,
+        idComuna: 13101,
+        calle: 'Moneda',
+        numero: '1150',
+        complemento: ''
+      }
+    });
+
+    component.crearEnvio();
+
+    expect(enviosServiceMock.crear).not.toHaveBeenCalled();
+
+    component.formularioEnvio.patchValue({ rutDestinatario: '12345678-5' });
+    component.crearEnvio();
+    expect(enviosServiceMock.crear).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('Shipments parametro ?detalle=', () => {

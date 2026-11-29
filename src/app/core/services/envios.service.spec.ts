@@ -16,8 +16,8 @@ describe('EnviosService', () => {
   const envioMock: Envio = {
     id: 1,
     codigoSeguimiento: 'RE-2026-001',
-    rutRemitente: '15678901-2',
-    rutDestinatario: '18234567-8',
+    rutRemitente: '15678901-1',
+    rutDestinatario: '18234567-9',
     direccionOrigen: 'Av. Providencia 1234, Santiago',
     direccionDestino: 'Calle Los Aromos 456, Maipu',
     pesoKg: 2.5,
