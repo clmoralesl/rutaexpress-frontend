@@ -1,4 +1,4 @@
-﻿import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild } from '@angular/core';
 
 @Component({
   selector: 'app-confirm-dialog',
@@ -7,14 +7,21 @@
     @if (visible) {
       <div class="overlay">
         <section class="dialog" role="alertdialog" aria-modal="true"
-                 aria-labelledby="confirm-title"
-                 aria-describedby="confirm-message">
+                 aria-labelledby="confirm-title" aria-describedby="confirm-message">
           <h2 id="confirm-title">{{ title }}</h2>
-          <p id="confirm-message">{{ message }}</p>
+          <div id="confirm-message">
+            <p>{{ message }}</p>
+            @if (efectos.length > 0) {
+              <ul class="efectos">
+                @for (efecto of efectos; track efecto) { <li>{{ efecto }}</li> }
+              </ul>
+            }
+          </div>
           <div class="actions">
-            <button type="button" (click)="cancelled.emit()">Cancelar</button>
-            <button type="button" class="primary"
-                    (click)="confirmed.emit()">Confirmar</button>
+            <button #botonCancelar type="button" class="cancelar" (click)="cancelled.emit()">{{ textoCancelar }}</button>
+            <button #botonConfirmar type="button" class="confirmar"
+                    [class.primary]="!destructivo" [class.peligro]="destructivo"
+                    (click)="confirmed.emit()">{{ textoConfirmar }}</button>
           </div>
         </section>
       </div>
@@ -45,12 +52,32 @@
       background: #1d4ed8; color: white;
       border-color: #1d4ed8;
     }
+    .efectos { margin: 12px 0 0; padding-left: 20px; }
+    .efectos li { margin-bottom: 4px; }
+    .peligro { background: #b91c1c; color: white; border-color: #b91c1c; }
   `]
 })
 export class ConfirmDialogComponent {
   @Input() visible = false;
   @Input() title = 'Confirmar acción';
   @Input() message = '¿Deseas continuar?';
+  @Input() efectos: readonly string[] = [];
+  @Input() textoConfirmar = 'Confirmar';
+  @Input() textoCancelar = 'Cancelar';
+  @Input() destructivo = false;
   @Output() confirmed = new EventEmitter<void>();
   @Output() cancelled = new EventEmitter<void>();
+
+  // El setter se invoca cuando el boton aparece en el DOM (al abrir el dialogo).
+  @ViewChild('botonCancelar') set botonCancelar(ref: ElementRef<HTMLButtonElement> | undefined) {
+    if (ref && this.destructivo) ref.nativeElement.focus();
+  }
+  @ViewChild('botonConfirmar') set botonConfirmar(ref: ElementRef<HTMLButtonElement> | undefined) {
+    if (ref && !this.destructivo) ref.nativeElement.focus();
+  }
+
+  @HostListener('document:keydown.escape')
+  alPresionarEscape(): void {
+    if (this.visible) this.cancelled.emit();
+  }
 }

@@ -355,20 +355,105 @@ th {
   display: block;
 }
 
-button.boton-aceptar-sucursal {
-  background: #0284c7;
-  color: #ffffff;
-  font-weight: 600;
-  font-size: 12px;
-  padding: 6px 10px;
-}
-
-button.boton-aceptar-sucursal:hover {
-  background: #0369a1;
-}
-
 .aviso-sin-servicio {
   font-size: 11px;
   color: #94a3b8;
   font-style: italic;
+}
+
+.accion-principal {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 1px solid #1d4ed8;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.accion-principal:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mas-acciones {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid #cbd5e1;
+}
+
+.boton-mas-acciones {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.boton-mas-acciones:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.menu-acciones {
+  position: static;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.menu-acciones button,
+.boton-mas-acciones,
+.accion-principal {
+  white-space: nowrap;
+}
+
+.accion-destructiva {
+  color: #b91c1c;
+  border: 1px solid #b91c1c;
+  background: white;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.insignia-estado {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.insignia-creado {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.insignia-aceptado {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.insignia-en-bodega {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.insignia-en-ruta {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.insignia-entregado {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.insignia-cancelado {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.insignia-desconocido {
+  background: #e2e8f0;
+  color: #1e293b;
 }

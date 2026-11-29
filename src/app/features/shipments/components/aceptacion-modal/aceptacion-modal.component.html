@@ -12,6 +12,11 @@
         <p class="modal-subtitulo">
           Código: <strong>{{ envio.codigoSeguimiento }}</strong>
         </p>
+        <ul class="efectos-accion">
+          @for (efecto of efectosAceptacion; track efecto) {
+            <li>{{ efecto }}</li>
+          }
+        </ul>
       </div>
       <button
         type="button"

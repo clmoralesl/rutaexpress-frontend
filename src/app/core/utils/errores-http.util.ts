@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-export type ContextoError = 'cotizacion' | 'preregistro' | 'aceptacion';
+export type ContextoError = 'cotizacion' | 'preregistro' | 'aceptacion' | 'cambioEstado';
 export interface ErrorTraducido { mensaje: string; detalles: string[]; reintentarEnSegundos: number | null; }
 
 export const ESPERA_POR_DEFECTO_SEGUNDOS = 60;
@@ -60,6 +60,9 @@ export function traducirErrorHttp(error: unknown, contexto: ContextoError): Erro
     const unidad = UNIDAD_LIMITE[codigo];
     return simple(unidad && typeof limite === 'number' ? `${MENSAJES_POR_CODIGO[codigo]} Máximo: ${limite} ${unidad}.` : MENSAJES_POR_CODIGO[codigo]);
   }
+  if (error.status === 400 && contexto === 'cambioEstado') {
+    return simple('El envío cambió de estado antes de completar la acción. La lista se actualizó; revisa su estado actual.');
+  }
   if (error.status === 400) {
     const detalles = extraerDetalles(cuerpo['errores']);
     return detalles.length > 0
@@ -67,7 +70,7 @@ export function traducirErrorHttp(error: unknown, contexto: ContextoError): Erro
       : simple(mensajeServidor(cuerpo, 'Revisa los datos ingresados.'));
   }
   if (error.status === 404) {
-    return simple(contexto === 'aceptacion' ? 'El envío no existe o ya no está disponible.' : 'No encontramos la información solicitada. Actualiza la página e intenta nuevamente.');
+    return simple(contexto === 'aceptacion' || contexto === 'cambioEstado' ? 'El envío no existe o ya no está disponible.' : 'No encontramos la información solicitada. Actualiza la página e intenta nuevamente.');
   }
   if (error.status === 409 || error.status === 422) return simple(mensajeServidor(cuerpo, 'La solicitud no cumple las reglas del servicio.'));
   return simple(MENSAJE_GENERICO);
