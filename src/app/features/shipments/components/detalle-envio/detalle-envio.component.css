@@ -1,0 +1,263 @@
+.telon-detalle {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.45);
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.panel-detalle {
+  width: min(480px, 100vw);
+  height: 100%;
+  background-color: #ffffff;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  overflow-y: auto;
+}
+
+.cabecera-panel {
+  padding: 24px 24px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.titulo-y-cerrar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.titulo-y-cerrar h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+  outline: none;
+}
+
+.boton-cerrar {
+  background: none;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+
+.boton-cerrar:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.insignia-contenedor {
+  display: flex;
+  gap: 8px;
+}
+
+.insignia-estado {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.insignia-creado {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.insignia-aceptado {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.insignia-en-bodega {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.insignia-en-ruta {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.insignia-entregado {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.insignia-cancelado {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.insignia-desconocido {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.cuerpo-panel {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.datos-envio {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.lista-detalles {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-dato {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.item-dato dt {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.item-dato dd {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+}
+
+.seccion-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.grupo-acciones-principales {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.boton-accion-detalle {
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.15s ease;
+}
+
+.boton-accion-detalle.accion-principal {
+  background-color: #ff641c;
+  color: #ffffff;
+}
+
+.boton-accion-detalle.accion-principal:hover:not(:disabled) {
+  background-color: #e04f0b;
+}
+
+.boton-accion-detalle.accion-destructiva {
+  background-color: #ffffff;
+  color: #b91c1c;
+  border: 1px solid #b91c1c;
+}
+
+.boton-accion-detalle.accion-destructiva:hover:not(:disabled) {
+  background-color: #fef2f2;
+}
+
+.boton-accion-detalle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.titulo-linea {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 16px;
+}
+
+.alerta-error-linea {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alerta-error-linea .mensaje-error {
+  margin: 0;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.boton-reintentar,
+.boton-actualizar-historial {
+  align-self: flex-start;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.aviso-desfase {
+  background-color: #fffbeb;
+  border: 1px solid #fef3c7;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aviso-desfase p {
+  margin: 0;
+  font-size: 13px;
+  color: #92400e;
+}
+
+.seccion-enlaces {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.enlace-externo {
+  color: #ff641c;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.enlace-externo:hover {
+  color: #e04f0b;
+}

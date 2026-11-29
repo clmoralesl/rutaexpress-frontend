@@ -375,34 +375,23 @@ th {
   cursor: not-allowed;
 }
 
-.mas-acciones {
-  margin-left: 12px;
-  padding-left: 12px;
-  border-left: 1px solid #cbd5e1;
-}
-
-.boton-mas-acciones {
-  background: #ffffff;
-  color: #1e293b;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.boton-mas-acciones:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.menu-acciones {
-  position: static;
-  list-style: none;
-  margin: 6px 0 0;
+.enlace-codigo {
+  background: none;
+  border: none;
   padding: 0;
+  color: #ff641c;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  font-family: inherit;
+  font-size: inherit;
 }
 
-.menu-acciones button,
-.boton-mas-acciones,
+.enlace-codigo:hover,
+.enlace-codigo:focus-visible {
+  color: #e04f0b;
+}
+
 .accion-principal {
   white-space: nowrap;
 }

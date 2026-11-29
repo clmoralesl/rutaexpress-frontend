@@ -329,7 +329,7 @@
   </section>
 
   <section class="panel">
-    <h2>{{ tituloListado() }}</h2>
+    <h2 id="titulo-listado" tabindex="-1">{{ tituloListado() }}</h2>
 
     <div class="filtros">
       <div class="campo">
@@ -408,7 +408,7 @@
         <tbody>
           <tr *ngFor="let envio of envios">
             <td>{{ envio.id }}</td>
-            <td>{{ envio.codigoSeguimiento }}</td>
+            <td><button type="button" class="enlace-codigo" [id]="'codigo-envio-' + envio.id" [attr.aria-label]="'Ver detalle del envío ' + envio.codigoSeguimiento" (click)="abrirDetalle(envio)">{{ envio.codigoSeguimiento }}</button></td>
             <td>{{ envio.direccionOrigen }}</td>
             <td>{{ envio.direccionDestino }}</td>
             <td>
@@ -441,27 +441,10 @@
                         (click)="solicitarAccion(envio, principal)">{{ principal.verbo }}</button>
 
                 <span *ngIf="envio.estado === 'CREADO' && !envio.preregistro?.servicioId" class="aviso-sin-servicio">
-                  Envío anterior al pre-registro: solo admite cancelación
+                  Envío anterior al pre-registro: solo admite cancelación desde el detalle
                 </span>
 
-                <div *ngIf="accionesSecundarias(envio).length > 0" class="mas-acciones">
-                  <button type="button" class="boton-mas-acciones" [id]="'mas-acciones-' + envio.id"
-                          [attr.aria-expanded]="menuAbiertoId === envio.id"
-                          [attr.aria-controls]="menuAbiertoId === envio.id ? 'menu-acciones-' + envio.id : null"
-                          [attr.aria-label]="'Más acciones para el envío ' + envio.codigoSeguimiento"
-                          [disabled]="envioEnProceso !== null"
-                          (click)="alternarMenu(envio.id)">Más acciones</button>
-                  <ul *ngIf="menuAbiertoId === envio.id" class="menu-acciones" [id]="'menu-acciones-' + envio.id">
-                    <li *ngFor="let accion of accionesSecundarias(envio)">
-                      <button type="button" [class.accion-destructiva]="accion.destructiva"
-                              [attr.data-accion]="accion.id"
-                              [attr.aria-label]="accion.frase(envio.codigoSeguimiento)"
-                              (click)="solicitarAccion(envio, accion)">{{ accion.verbo }}</button>
-                    </li>
-                  </ul>
-                </div>
-
-                <span *ngIf="accionesDisponibles(envio).length === 0" class="sin-acciones">Sin acciones</span>
+                <span *ngIf="!accionPrincipal(envio) && (envio.estado !== 'CREADO' || !!envio.preregistro?.servicioId)" class="sin-acciones">Sin acciones</span>
               </div>
             </td>
           </tr>
@@ -471,6 +454,19 @@
   </section>
 
 </main>
+
+<app-detalle-envio
+  *ngIf="envioDetalle"
+  [envio]="envioDetalle"
+  [modo]="modoDetalle()"
+  [puedeGestionar]="puedeGestionarEstados()"
+  [puedeVerTrazabilidadCompleta]="puedeVerTrazabilidadCompleta()"
+  [recarga]="recargaDetalle"
+  [bloqueado]="hayModalAbierto()"
+  [ocupado]="envioEnProceso !== null"
+  (cerrar)="cerrarDetalle()"
+  (accionSolicitada)="alSolicitarAccionDesdeDetalle($event)">
+</app-detalle-envio>
 
 <app-confirm-dialog
   [visible]="confirmacionVisible"
@@ -497,7 +493,7 @@
 <app-aceptacion-modal
   *ngIf="aceptacionModalVisible && envioSeleccionadoAceptacion"
   [envio]="envioSeleccionadoAceptacion"
-  (aceptado)="alAceptarEnvio()"
+  (aceptado)="alAceptarEnvio($event)"
   (cerrar)="cerrarAceptacion()">
 </app-aceptacion-modal>
 
@@ -508,3 +504,4 @@
   (cerrar)="cerrarCancelacion()"
   (desactualizado)="alDesactualizado()">
 </app-cancelacion-modal>
+

@@ -52,6 +52,9 @@ describe('traducirErrorHttp', () => {
     const e = err(409, { codigo: 'ENVIO_NO_CANCELABLE', mensaje: 'El envio 1 esta en estado ENTREGADO' });
     expect(traducirErrorHttp(e, 'cancelacion').mensaje).toBe('El envío ya no se puede cancelar porque cambió de estado. La lista se actualizó.');
   });
+  it('404 en contexto detalle devuelve mensaje especifico', () => {
+    expect(traducirErrorHttp(err(404, null), 'detalle').mensaje).toBe('No encontramos el historial de este envío.');
+  });
   it('transicionInvalidaEnCambioEstadoNoMuestraNombreTecnico', () => {
     const e = new HttpErrorResponse({ status: 400, error: { mensaje: 'Transicion invalida de CANCELADO a EN_BODEGA' } });
     expect(traducirErrorHttp(e, 'cambioEstado').mensaje).toContain('cambió de estado');

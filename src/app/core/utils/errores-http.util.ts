@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-export type ContextoError = 'cotizacion' | 'preregistro' | 'aceptacion' | 'cambioEstado' | 'cancelacion';
+export type ContextoError = 'cotizacion' | 'preregistro' | 'aceptacion' | 'cambioEstado' | 'cancelacion' | 'detalle';
 export interface ErrorTraducido { mensaje: string; detalles: string[]; reintentarEnSegundos: number | null; }
 
 export const ESPERA_POR_DEFECTO_SEGUNDOS = 60;
@@ -70,6 +70,7 @@ export function traducirErrorHttp(error: unknown, contexto: ContextoError): Erro
       ? { mensaje: 'Revisa los datos ingresados.', detalles, reintentarEnSegundos: null }
       : simple(mensajeServidor(cuerpo, 'Revisa los datos ingresados.'));
   }
+  if (error.status === 404 && contexto === 'detalle') return simple('No encontramos el historial de este envío.');
   if (error.status === 404) {
     return simple(contexto === 'aceptacion' || contexto === 'cambioEstado' ? 'El envío no existe o ya no está disponible.' : 'No encontramos la información solicitada. Actualiza la página e intenta nuevamente.');
   }

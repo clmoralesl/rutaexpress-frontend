@@ -1,0 +1,136 @@
+<div class="telon-detalle" (click)="alHacerClicFondo($event)">
+  <aside
+    #dialogoRef
+    class="panel-detalle"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="titulo-detalle">
+
+    <header class="cabecera-panel">
+      <div class="titulo-y-cerrar">
+        <h2 id="titulo-detalle" tabindex="-1">{{ envio.codigoSeguimiento }}</h2>
+        <button
+          #botonCerrar
+          type="button"
+          class="boton-cerrar"
+          aria-label="Cerrar detalle del envío"
+          (click)="alCerrar()">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="insignia-contenedor">
+        <span class="insignia-estado" [ngClass]="claseEstado(envio.estado)">
+          {{ etiquetaEstado(envio.estado) }}
+        </span>
+      </div>
+    </header>
+
+    <div class="cuerpo-panel">
+      <section class="datos-envio" aria-label="Información del envío">
+        <dl class="lista-detalles">
+          <div class="item-dato">
+            <dt>Origen:</dt>
+            <dd>{{ envio.direccionOrigen }}</dd>
+          </div>
+          <div class="item-dato">
+            <dt>Destino:</dt>
+            <dd>{{ envio.direccionDestino }}</dd>
+          </div>
+          <div class="item-dato">
+            <dt>Peso:</dt>
+            <dd>{{ envio.pesoKg }} kg</dd>
+          </div>
+          <div class="item-dato">
+            <dt>Fecha de registro:</dt>
+            <dd>{{ envio.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+          <div class="item-dato">
+            <dt>Última actualización:</dt>
+            <dd>{{ envio.fechaActualizacion | date:'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      @if (puedeGestionar && (accionesPrincipales().length > 0 || accionCancelar())) {
+        <section class="seccion-acciones" aria-label="Acciones sobre el envío">
+          <div class="grupo-acciones-principales">
+            @for (accion of accionesPrincipales(); track accion.id) {
+              <button
+                type="button"
+                class="boton-accion-detalle accion-principal"
+                [attr.data-accion]="accion.id"
+                [disabled]="ocupado"
+                (click)="solicitarAccion(accion)">
+                {{ accion.verbo }}
+              </button>
+            }
+          </div>
+          @if (accionCancelar(); as cancelar) {
+            <div class="grupo-accion-cancelar">
+              <button
+                type="button"
+                class="boton-accion-detalle accion-destructiva"
+                data-accion="cancelar"
+                [disabled]="ocupado"
+                (click)="solicitarAccion(cancelar)">
+                {{ cancelar.verbo }}
+              </button>
+            </div>
+          }
+        </section>
+      }
+
+      <section class="seccion-linea" aria-label="Línea de tiempo">
+        <h3 class="titulo-linea">Historial del envío</h3>
+
+        @if (estadoLinea(); as estado) {
+          @switch (estado.tipo) {
+            @case ('cargando') {
+              <div class="cargando-linea" aria-busy="true">
+                <app-skeleton [rows]="3"></app-skeleton>
+              </div>
+            }
+            @case ('vacio') {
+              <app-linea-tiempo-envio
+                [hitos]="[]"
+                [modo]="modo"
+                textoVacio="Aún no hay eventos registrados para este envío.">
+              </app-linea-tiempo-envio>
+            }
+            @case ('error') {
+              <div class="alerta-error-linea" role="alert">
+                <p class="mensaje-error">{{ estado.mensaje }}</p>
+                <button type="button" class="boton-reintentar" (click)="reintentar()">Reintentar</button>
+              </div>
+            }
+            @case ('listo') {
+              @if (estado.desfase) {
+                <div class="aviso-desfase" role="status">
+                  <p>El último cambio puede tardar unos segundos en aparecer en el historial.</p>
+                  <button type="button" class="boton-actualizar-historial" (click)="reintentar()">Actualizar historial</button>
+                </div>
+              }
+              <app-linea-tiempo-envio
+                [hitos]="estado.hitos"
+                [modo]="modo"
+                textoVacio="Aún no hay eventos registrados para este envío.">
+              </app-linea-tiempo-envio>
+            }
+          }
+        }
+      </section>
+
+      <section class="seccion-enlaces" aria-label="Enlaces relacionados">
+        <a [routerLink]="['/rastreo', envio.codigoSeguimiento]" class="enlace-externo">
+          Abrir página de rastreo
+        </a>
+        @if (puedeVerTrazabilidadCompleta) {
+          <a [routerLink]="['/auditoria', envio.id]" data-enlace="trazabilidad-completa" class="enlace-externo">
+            Ver trazabilidad completa
+          </a>
+        }
+      </section>
+    </div>
+  </aside>
+</div>
