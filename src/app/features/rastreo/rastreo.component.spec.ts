@@ -70,11 +70,16 @@ describe('RastreoComponent', () => {
     expect(component.seguimiento()).toBeNull();
   });
 
-  it('debe consultar el servicio y renderizar datos ante codigo valido', () => {
+  it('debe consultar el servicio y renderizar datos ante codigo valido', async () => {
     rastreoService.consultarSeguimiento.and.returnValue(of(mockEnvio));
 
     component.codigo.set('RTX-2026-0001');
     component.buscar();
+    await fixture.whenStable();
+    for (let i = 0; i < 20 && !component.qrSvg(); i++) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+    fixture.detectChanges();
 
     expect(rastreoService.consultarSeguimiento).toHaveBeenCalledWith('RTX-2026-0001');
     expect(component.seguimiento()).toEqual(mockEnvio);
@@ -102,5 +107,26 @@ describe('RastreoComponent', () => {
 
     expect(component.codigo()).toBe('RTX-2026-0001');
     expect(rastreoService.consultarSeguimiento).toHaveBeenCalledWith('RTX-2026-0001');
+  });
+
+  it('qrUsaGeneradorUnico', async () => {
+    const envioDemo: SeguimientoEnvio = {
+      ...mockEnvio,
+      codigoSeguimiento: 'RTX-2026-AB12CD'
+    };
+    rastreoService.consultarSeguimiento.and.returnValue(of(envioDemo));
+
+    component.codigo.set('RTX-2026-AB12CD');
+    component.buscar();
+    await fixture.whenStable();
+    for (let i = 0; i < 20 && !component.qrSvg(); i++) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+    fixture.detectChanges();
+
+    expect(component.urlSeguimiento()).toMatch(/\/rastreo\/RTX-2026-AB12CD$/);
+    const svg = fixture.nativeElement.querySelector('.contenedor-qr-svg svg');
+    expect(svg).not.toBeNull();
+    expect(svg.getAttribute('shape-rendering')).toBe('crispEdges');
   });
 });

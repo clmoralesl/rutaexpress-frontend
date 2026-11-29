@@ -1,4 +1,4 @@
-import { generarCodigoBarrasSvg, generarQrSvg } from './etiqueta.util';
+import { generarCodigoBarrasSvg } from './etiqueta.util';
 
 describe('Utilidades de Etiqueta Logistica (etiqueta.util)', () => {
 
@@ -27,28 +27,6 @@ describe('Utilidades de Etiqueta Logistica (etiqueta.util)', () => {
 
       expect(svg).toContain('<svg');
       expect(svg).not.toContain('<text');
-    });
-  });
-
-  describe('generarQrSvg', () => {
-    it('debe generar un SVG valido para una URL de seguimiento', () => {
-      const url = 'https://rutaexpress.cl/rastreo/RE-2026-001';
-      const svg = generarQrSvg(url, 160);
-
-      expect(svg).toBeDefined();
-      expect(svg).toContain('<svg');
-      expect(svg).toContain('viewBox=');
-      expect(svg).toContain('width="160"');
-      expect(svg).toContain('height="160"');
-      expect(svg).toContain('<path d="M');
-    });
-
-    it('debe soportar cadenas largas cambiando de version sin fallar', () => {
-      const urlLarga = 'https://plataforma.rutaexpress.cl/operaciones/rastreo-publico/detallado?codigo=RTX-999888777&origen=bodega-central-stgo';
-      const svg = generarQrSvg(urlLarga, 200);
-
-      expect(svg).toContain('<svg');
-      expect(svg).toContain('shape-rendering="crispEdges"');
     });
   });
 });

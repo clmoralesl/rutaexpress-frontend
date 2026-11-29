@@ -98,7 +98,7 @@
         <section class="termica-datos-grid">
           <div class="dato-celda">
             <span class="dato-titulo">SERVICIO</span>
-            <span class="dato-valor valor-servicio">{{ obtenerServicioEstimado() }}</span>
+            <span class="dato-valor valor-servicio">{{ nombreServicio() }}</span>
           </div>
           <div class="dato-celda">
             <span class="dato-titulo">PESO FÍSICO</span>
@@ -109,14 +109,14 @@
             <span class="dato-valor">1 / 1</span>
           </div>
           <div class="dato-celda">
-            <span class="dato-titulo">HUB BODEGA</span>
-            <span class="dato-valor">STGO-CENTRAL</span>
+            <span class="dato-titulo">SUCURSAL ORIGEN</span>
+            <span class="dato-valor">{{ nombreSucursal() }}</span>
           </div>
         </section>
 
         <!-- Bloque Inferior: Codigo QR con Enlace Directo a Rastreo -->
         <footer class="termica-pie-qr">
-          <div class="qr-render-caja" *ngIf="qrSvg" [innerHTML]="qrSvg"></div>
+          <div class="qr-render-caja" *ngIf="qrSvg" role="img" [attr.aria-label]="'Código QR que enlaza al seguimiento del envío ' + envio.codigoSeguimiento" [innerHTML]="qrSvg"></div>
           <div class="qr-instrucciones">
             <span class="qr-titulo">SEGUIMIENTO EN TIEMPO REAL</span>
             <p class="qr-texto">

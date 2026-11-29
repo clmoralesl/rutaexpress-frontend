@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { Shipments } from './shipments';
 import { EnviosService, Envio, Region } from '../../core/services/envios.service';
@@ -17,6 +17,7 @@ describe('Shipments Component', () => {
   let publicoServiceMock: jasmine.SpyObj<PublicoService>;
   let sesionServiceMock: jasmine.SpyObj<SesionService>;
   let notificationServiceMock: jasmine.SpyObj<NotificationService>;
+  let router: Router;
   let mockQueryParamMap = convertToParamMap({});
 
   const mockRegiones: Region[] = [
@@ -200,6 +201,9 @@ describe('Shipments Component', () => {
       ]
     }).compileComponents();
 
+    router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.resolveTo(true);
+
     fixture = TestBed.createComponent(Shipments);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -337,63 +341,70 @@ describe('Shipments Component', () => {
     expect(aviso.nativeElement.textContent).toContain('Envío anterior al pre-registro');
   });
 
-  it('muestraPrecioEstimadoDelServidor', () => {
-    const envioCreadoMock: Envio = {
-      id: 10,
-      codigoSeguimiento: 'RTX-2026-NUEVO1',
-      rutRemitente: '11111111-1',
-      rutDestinatario: '22222222-2',
-      direccionOrigen: 'Sucursal Central',
-      direccionDestino: 'Moneda 1150',
-      pesoKg: 3.5,
-      estado: 'CREADO',
-      fechaCreacion: '2026-11-21T10:00:00Z',
-      fechaActualizacion: '2026-11-21T10:00:00Z',
-      preregistro: {
+  for (const rol of ['CLIENTE', 'ADMIN'] as const) {
+    it(`preregistroNavegaAGuia como ${rol}`, () => {
+      sesionServiceMock.tieneRol.and.callFake((...r: string[]) => r.includes(rol));
+      component.configurarValidacionRemitenteEmail();
+
+      const envioCreadoMock: Envio = {
+        id: 10,
+        codigoSeguimiento: 'RTX-2026-NUEVO1',
+        rutRemitente: '11111111-1',
+        rutDestinatario: '22222222-2',
+        direccionOrigen: 'Sucursal Central',
+        direccionDestino: 'Moneda 1150',
+        pesoKg: 3.5,
+        estado: 'CREADO',
+        fechaCreacion: '2026-11-21T10:00:00Z',
+        fechaActualizacion: '2026-11-21T10:00:00Z',
+        preregistro: {
+          sucursalOrigenId: 1,
+          servicioId: 2,
+          medidasDeclaradas: null,
+          precioEstimado: {
+            zona: 'URBANA',
+            factorZona: 1.0,
+            tarifaBase: 3000,
+            precioPorKg: 500,
+            pesoFacturableKg: 3.5,
+            totalClp: 5700
+          },
+          pesoVerificadoKg: null,
+          medidasVerificadas: null,
+          precioFinal: null,
+          fechaAceptacion: null
+        }
+      };
+
+      enviosServiceMock.crear.and.returnValue(of(envioCreadoMock));
+
+      component.formularioEnvio.setValue({
+        rutRemitente: '11111111-1',
+        rutDestinatario: '22222222-2',
         sucursalOrigenId: 1,
         servicioId: 2,
-        medidasDeclaradas: null,
-        precioEstimado: {
-          zona: 'URBANA',
-          factorZona: 1.0,
-          tarifaBase: 3000,
-          precioPorKg: 500,
-          pesoFacturableKg: 3.5,
-          totalClp: 5700
-        },
-        pesoVerificadoKg: null,
-        medidasVerificadas: null,
-        precioFinal: null,
-        fechaAceptacion: null
-      }
-    };
+        pesoKg: 3.5,
+        medidas: { largoCm: null, anchoCm: null, altoCm: null },
+        remitenteEmail: rol === 'CLIENTE' ? '' : 'admin@rutaexpress.cl',
+        destino: {
+          idRegion: 13,
+          idComuna: 13101,
+          calle: 'Moneda',
+          numero: '1150',
+          complemento: ''
+        }
+      });
 
-    enviosServiceMock.crear.and.returnValue(of(envioCreadoMock));
+      component.crearEnvio();
 
-    component.formularioEnvio.setValue({
-      rutRemitente: '11111111-1',
-      rutDestinatario: '22222222-2',
-      sucursalOrigenId: 1,
-      servicioId: 2,
-      pesoKg: 3.5,
-      medidas: { largoCm: null, anchoCm: null, altoCm: null },
-      remitenteEmail: 'admin@rutaexpress.cl',
-      destino: {
-        idRegion: 13,
-        idComuna: 13101,
-        calle: 'Moneda',
-        numero: '1150',
-        complemento: ''
-      }
+      expect(enviosServiceMock.crear).toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/envios/preregistro', envioCreadoMock.codigoSeguimiento],
+        { state: { envio: envioCreadoMock } }
+      );
     });
+  }
 
-    component.crearEnvio();
-    fixture.detectChanges();
-
-    expect(enviosServiceMock.crear).toHaveBeenCalled();
-    const textoDom = fixture.nativeElement.textContent;
-    expect(textoDom).toContain('5.700');
-  });
 
   it('servicioIdDeLaConsultaSePreselecciona', () => {
     mockQueryParamMap = convertToParamMap({ servicioId: '2' });

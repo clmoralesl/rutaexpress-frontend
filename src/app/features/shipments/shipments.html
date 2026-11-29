@@ -4,15 +4,6 @@
     <h1>{{ tituloPagina() }}</h1>
   </div>
 
-  <!-- Alerta de éxito con resumen de pre-registro generado -->
-  <div *ngIf="resumenPreregistroReciente" class="notificacion exito">
-    <strong>¡Envío pre-registrado exitosamente!</strong>
-    <p>
-      Código institucional: <strong>{{ resumenPreregistroReciente.codigo }}</strong> |
-      Sucursal: <strong>{{ resumenPreregistroReciente.sucursal }}</strong> |
-      Precio estimado: <strong>{{ resumenPreregistroReciente.precioEstimado }}</strong>
-    </p>
-  </div>
 
   <section class="panel" *ngIf="puedeCrear()">
     <h2>Crear pre-registro de envío</h2>
@@ -465,6 +456,8 @@
   [visible]="etiquetaModalVisible"
   [envio]="envioSeleccionadoEtiqueta"
   [encoladoRabbitMQ]="encoladoRabbitMQ"
+  [sucursales]="sucursales"
+  [servicios]="servicios"
   (cerrar)="cerrarEtiqueta()"
   (reintentarEncolado)="reintentarEncolado($event)">
 </app-etiqueta-modal>
