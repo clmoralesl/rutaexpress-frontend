@@ -164,21 +164,42 @@
                 <strong class="valor-campo fecha-estimada">
                   @if (envio.estadoActual === 'CANCELADO') {
                     Cancelada
+                  } @else if (envio.estadoActual === 'ENTREGADO') {
+                    Entregado
+                  } @else if (envio.fechaEstimadaEntrega) {
+                    {{ envio.fechaEstimadaEntrega | date:'EEEE, dd/MM/yyyy' }}
                   } @else {
-                    {{ envio.fechaEstimadaEntrega | date:'EEEE, dd/MM/yyyy HH:mm' }}
+                    Por confirmar
                   }
                 </strong>
+                @if (envio.fechaEstimadaEntrega && envio.estadoActual !== 'CANCELADO' && envio.estadoActual !== 'ENTREGADO') {
+                  <small class="aviso-fecha-referencial">Fecha referencial: plazo máximo del servicio desde la aceptación en sucursal.</small>
+                }
               </div>
 
               <div class="item-detalle">
                 <span class="etiqueta-campo">Servicio Contratado</span>
-                <strong class="valor-campo">{{ envio.servicioContratado }}</strong>
+                <strong class="valor-campo" data-campo="servicio">{{ envio.servicioContratado || 'Por confirmar' }}</strong>
               </div>
 
-              <div class="item-detalle">
-                <span class="etiqueta-campo">Courier / Operador</span>
-                <strong class="valor-campo">{{ envio.courierAsignado }}</strong>
-              </div>
+              @if (envio.courierAsignado) {
+                <div class="item-detalle">
+                  <span class="etiqueta-campo">Courier / Operador</span>
+                  <strong class="valor-campo">{{ envio.courierAsignado }}</strong>
+                </div>
+              }
+
+              @if (envio.sucursalOrigen) {
+                <div class="item-detalle" data-campo="sucursal-origen">
+                  <span class="etiqueta-campo">Sucursal de Origen</span>
+                  <strong class="valor-campo">{{ envio.sucursalOrigen.nombre }}</strong>
+                  @if (envio.sucursalOrigen.direccion || envio.sucursalOrigen.comuna) {
+                    <span class="subtexto-direccion">
+                      {{ envio.sucursalOrigen.direccion }}{{ envio.sucursalOrigen.direccion && envio.sucursalOrigen.comuna ? ', ' : '' }}{{ envio.sucursalOrigen.comuna }}
+                    </span>
+                  }
+                </div>
+              }
 
               <div class="item-detalle">
                 <span class="etiqueta-campo">Peso Declarado</span>
@@ -241,7 +262,11 @@
                     <div class="cabecera-evento">
                       <span class="estado-evento">{{ obtenerTextoBadge(evento.estado) }}</span>
                       <time class="fecha-evento" [attr.datetime]="evento.fecha">
-                        {{ evento.fecha | date:'dd/MM/yyyy HH:mm' }}
+                        @if (evento.fecha) {
+                          {{ evento.fecha | date:'dd/MM/yyyy HH:mm' }}
+                        } @else {
+                          Sin fecha registrada
+                        }
                       </time>
                     </div>
                     @if (evento.descripcion) {

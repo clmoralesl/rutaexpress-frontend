@@ -535,6 +535,16 @@
       font-weight: 700;
       color: #0f172a;
     }
+
+    // Issue #76: direccion de la sucursal y aviso de fecha referencial, debajo del valor
+    .subtexto-direccion,
+    .aviso-fecha-referencial {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 400;
+      color: #64748b;
+    }
   }
 
   .pie-privacidad {
