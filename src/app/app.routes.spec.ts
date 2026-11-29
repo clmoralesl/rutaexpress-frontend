@@ -18,4 +18,13 @@ describe('app.routes', () => {
     expect(r?.component).toBeUndefined();
     expect(r?.canActivate).toEqual([MsalGuard]);
   });
+
+  it('bodegaEsDiferidaConMsalGuardYRolesGuard', () => {
+    const r = ruta('bodega');
+    expect(r?.loadComponent).toBeDefined();
+    expect(r?.component).toBeUndefined();
+    expect(r?.canActivate?.length).toBe(2);
+    expect(r?.canActivate?.[0]).toBe(MsalGuard);
+    expect(routes.indexOf(r!)).toBeLessThan(routes.findIndex(x => x.path === '**'));
+  });
 });

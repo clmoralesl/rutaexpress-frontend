@@ -8,6 +8,7 @@ import { RastreoComponent } from './features/rastreo/rastreo.component';
 import { CatalogoComponent } from './features/catalogo/catalogo.component';
 import { AuditoriaComponent } from './features/auditoria/auditoria.component';
 import { ReportesComponent } from './features/reportes/reportes.component';
+import { rolesGuard } from './core/auth/roles.guard';
 
 export const routes: Routes = [
   {
@@ -61,6 +62,11 @@ export const routes: Routes = [
     path: 'envios',
     loadComponent: () => import('./features/shipments/shipments').then(m => m.Shipments),
     canActivate: [MsalGuard]
+  },
+  {
+    path: 'bodega',
+    loadComponent: () => import('./features/bodega/bodega.component').then(m => m.BodegaComponent),
+    canActivate: [MsalGuard, rolesGuard('ADMIN', 'DESPACHADOR', 'OPERADOR')]
   },
   {
     path: '**',
