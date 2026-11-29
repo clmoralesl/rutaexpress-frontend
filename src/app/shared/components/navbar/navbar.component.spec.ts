@@ -114,6 +114,7 @@ describe('NavbarComponent', () => {
         'Dashboard',
         'Catálogo',
         'Envíos',
+        'Bodega',
         'Auditoría',
         'Reportes'
       ]);
@@ -125,13 +126,14 @@ describe('NavbarComponent', () => {
       expect(fixture.debugElement.query(By.css('.btn-cerrar-sesion'))).toBeTruthy();
     });
 
-    it('debe mostrar módulo Envíos y ocultar Auditoría y Reportes al DESPACHADOR', () => {
+    it('debe mostrar módulo Envíos y Bodega y ocultar Auditoría y Reportes al DESPACHADOR', () => {
       mockAutenticado.set(true);
       mockRoles.set(['DESPACHADOR']);
       fixture.detectChanges();
 
       const etiquetas = component.enlacesVisibles().map((e) => e.etiqueta);
       expect(etiquetas).toContain('Envíos');
+      expect(etiquetas).toContain('Bodega');
       expect(etiquetas).not.toContain('Auditoría');
       expect(etiquetas).not.toContain('Reportes');
     });
@@ -143,6 +145,7 @@ describe('NavbarComponent', () => {
 
       const etiquetas = component.enlacesVisibles().map((e) => e.etiqueta);
       expect(etiquetas).toContain('Envíos');
+      expect(etiquetas).not.toContain('Bodega');
       expect(etiquetas).not.toContain('Auditoría');
       expect(etiquetas).not.toContain('Reportes');
     });
@@ -155,10 +158,11 @@ describe('NavbarComponent', () => {
       const etiquetas = component.enlacesVisibles().map((e) => e.etiqueta);
       expect(etiquetas).toContain('Auditoría');
       expect(etiquetas).toContain('Reportes');
+      expect(etiquetas).not.toContain('Bodega');
       expect(etiquetas).not.toContain('Envíos');
     });
 
-    it('debe mostrar Reportes y Envíos pero ocultar Auditoría al OPERADOR', () => {
+    it('debe mostrar Reportes, Envíos y Bodega pero ocultar Auditoría al OPERADOR', () => {
       mockAutenticado.set(true);
       mockRoles.set(['OPERADOR']);
       fixture.detectChanges();
@@ -166,6 +170,7 @@ describe('NavbarComponent', () => {
       const etiquetas = component.enlacesVisibles().map((e) => e.etiqueta);
       expect(etiquetas).toContain('Reportes');
       expect(etiquetas).toContain('Envíos');
+      expect(etiquetas).toContain('Bodega');
       expect(etiquetas).not.toContain('Auditoría');
     });
 

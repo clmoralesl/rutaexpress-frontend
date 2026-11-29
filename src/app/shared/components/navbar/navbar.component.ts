@@ -30,6 +30,7 @@ export const ENLACES_NAVEGACION: readonly EnlaceNavegacion[] = [
   { etiqueta: 'Dashboard', ruta: '/dashboard', soloAutenticado: true },
   { etiqueta: 'Catálogo',  ruta: '/catalogo',  soloAutenticado: true },
   { etiqueta: 'Envíos',    ruta: '/envios',    soloAutenticado: true, roles: ['ADMIN', 'DESPACHADOR', 'CLIENTE', 'OPERADOR'] },
+  { etiqueta: 'Bodega',    ruta: '/bodega',    soloAutenticado: true, roles: ['ADMIN', 'DESPACHADOR', 'OPERADOR'] },
   { etiqueta: 'Auditoría', ruta: '/auditoria', soloAutenticado: true, roles: ['ADMIN', 'AUDITOR'] },
   { etiqueta: 'Reportes',  ruta: '/reportes',  soloAutenticado: true, roles: ['ADMIN', 'AUDITOR', 'OPERADOR'] }
 ];

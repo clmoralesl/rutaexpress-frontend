@@ -1,0 +1,153 @@
+<div class="bodega-contenedor">
+  <header class="bodega-encabezado">
+    <div class="encabezado-texto">
+      <h1 class="titulo-pagina">Gestion de Bodega</h1>
+      <p class="subtitulo-pagina">Control y preparacion de tickets de picking en bodega central</p>
+    </div>
+  </header>
+
+  <section class="barra-herramientas" aria-label="Filtros de tickets">
+    <div class="grupo-filtro">
+      <label for="filtroEstadoSelect" class="etiqueta-filtro">Estado:</label>
+      <select
+        id="filtroEstadoSelect"
+        class="control-select"
+        [ngModel]="filtroEstado()"
+        (ngModelChange)="cambiarFiltroEstado($event)"
+        [disabled]="cargando()"
+      >
+        <option value="TODOS">Todos los estados</option>
+        <option value="PENDIENTE">Pendiente</option>
+        <option value="GENERADO">Generado</option>
+        <option value="PREPARADO">Preparado</option>
+      </select>
+    </div>
+
+    <button
+      type="button"
+      class="boton-secundario boton-actualizar"
+      (click)="cargarTickets()"
+      [disabled]="cargando()"
+    >
+      Actualizar lista
+    </button>
+  </section>
+
+  @if (cargando()) {
+    <div class="estado-carga" aria-busy="true" aria-live="polite">
+      <app-skeleton></app-skeleton>
+    </div>
+  } @else if (tickets().length === 0) {
+    <app-empty-state
+      titulo="No hay tickets de picking"
+      mensaje="No se encontraron tickets con el criterio seleccionado."
+    ></app-empty-state>
+  } @else {
+    <div class="tabla-contenedor" role="region" aria-label="Listado de tickets de picking" tabindex="0">
+      <table class="tabla-tickets">
+        <thead>
+          <tr>
+            <th scope="col">Codigo Envio</th>
+            <th scope="col">Zona Picking</th>
+            <th scope="col">Comuna Destino</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Fecha Creacion</th>
+            <th scope="col" class="columna-acciones">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (ticket of tickets(); track ticket.id) {
+            <tr>
+              <td class="celda-codigo">
+                <strong>{{ ticket.codigoSeguimiento }}</strong>
+              </td>
+              <td class="celda-zona">
+                <span class="etiqueta-zona">{{ ticket.zonaPicking }}</span>
+              </td>
+              <td>{{ ticket.comunaDestino }}</td>
+              <td>
+                <span
+                  class="badge-estado"
+                  [ngClass]="'badge-' + ticket.estado.toLowerCase()"
+                >
+                  {{ ticket.estado }}
+                </span>
+              </td>
+              <td>{{ ticket.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td class="celda-acciones">
+                @if (ticket.estado !== 'PENDIENTE') {
+                  <button
+                    type="button"
+                    class="boton-accion boton-pdf"
+                    (click)="verPdf(ticket)"
+                    [disabled]="pdfCargandoId() === ticket.id"
+                  >
+                    @if (pdfCargandoId() === ticket.id) {
+                      Descargando...
+                    } @else {
+                      Ver PDF
+                    }
+                  </button>
+                }
+
+                @if (puedePreparar() && ticket.estado === 'GENERADO') {
+                  <button
+                    type="button"
+                    class="boton-accion boton-preparar"
+                    (click)="marcarPreparado(ticket)"
+                    [disabled]="accionCargandoId() === ticket.id"
+                  >
+                    @if (accionCargandoId() === ticket.id) {
+                      Procesando...
+                    } @else {
+                      Marcar preparado
+                    }
+                  </button>
+                }
+
+                @if (puedeRegenerar() && (ticket.estado === 'PENDIENTE' || ticketsConPdfFaltante().has(ticket.id))) {
+                  <button
+                    type="button"
+                    class="boton-accion boton-regenerar"
+                    (click)="regenerarTicket(ticket)"
+                    [disabled]="accionCargandoId() === ticket.id"
+                  >
+                    @if (accionCargandoId() === ticket.id) {
+                      Enviando...
+                    } @else {
+                      Regenerar
+                    }
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="paginacion" aria-label="Navegacion de paginas de tickets">
+      <span class="info-paginacion">
+        Pagina {{ paginaActual() + 1 }} de {{ totalPaginas() || 1 }} ({{ totalElementos() }} registros)
+      </span>
+      <div class="botones-paginacion">
+        <button
+          type="button"
+          class="boton-paginacion"
+          (click)="irPagina(paginaActual() - 1)"
+          [disabled]="!hayPaginaAnterior() || cargando()"
+        >
+          Anterior
+        </button>
+        <button
+          type="button"
+          class="boton-paginacion"
+          (click)="irPagina(paginaActual() + 1)"
+          [disabled]="!hayPaginaSiguiente() || cargando()"
+        >
+          Siguiente
+        </button>
+      </div>
+    </nav>
+  }
+</div>
