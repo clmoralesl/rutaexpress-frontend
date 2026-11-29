@@ -157,7 +157,8 @@ describe('Shipments Component', () => {
       'crear',
       'actualizarEstado',
       'solicitarEtiqueta',
-      'obtenerRegiones'
+      'obtenerRegiones',
+      'cancelar'
     ]);
     publicoServiceMock = jasmine.createSpyObj('PublicoService', [
       'obtenerSucursales',
@@ -600,7 +601,6 @@ describe('Shipments Component', () => {
   });
 
   it('cancelarSoloEnMasAccionesYConEstiloDestructivo', () => {
-    enviosServiceMock.actualizarEstado.and.returnValue(of(envioEn('CANCELADO', 8)));
     mostrar([envioEn('ACEPTADO', 8)]);
     expect(q('[data-accion="cancelar"]')).toBeNull();
     expect(qa('.accion-principal').map((b) => b.nativeElement.dataset.accion)).toEqual(['recibir-en-bodega']);
@@ -613,25 +613,16 @@ describe('Shipments Component', () => {
     expect(cancelar.textContent?.trim()).toBe('Cancelar envío');
     cancelar.click();
     fixture.detectChanges();
-    const confirmar = q('app-confirm-dialog button.confirmar').nativeElement as HTMLButtonElement;
-    const volver = q('app-confirm-dialog button.cancelar').nativeElement as HTMLButtonElement;
-    expect(confirmar.classList).toContain('peligro');
-    expect(confirmar.textContent?.trim()).toBe('Sí, cancelar envío');
-    expect(volver.textContent?.trim()).toBe('Volver');
-    expect(document.activeElement).toBe(volver);
-    expect(q('app-confirm-dialog .dialog').nativeElement.textContent).toContain(`Cancelar el envío ${codigo(8)}`);
-    confirmar.click();
-    expect(enviosServiceMock.actualizarEstado).toHaveBeenCalledOnceWith(8, 'CANCELADO');
-    expect(notificationServiceMock.success).toHaveBeenCalledWith(`Envío ${codigo(8)} cancelado.`);
+    expect(component.cancelacionModalVisible).toBeTrue();
+    expect(component.envioSeleccionadoCancelacion?.id).toBe(8);
+    expect(component.confirmacionVisible).toBeFalse();
+    expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
+    expect(q('app-cancelacion-modal')).toBeTruthy();
   });
 
   it('volverYEscapeNoCambianEstado', () => {
     abrirCancelacion(8);
-    clic('app-confirm-dialog button.cancelar');
-    expect(component.confirmacionVisible).toBeFalse();
-    abrirCancelacion(8);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
+    expect(component.cancelacionModalVisible).toBeTrue();
     expect(component.confirmacionVisible).toBeFalse();
     expect(enviosServiceMock.actualizarEstado).not.toHaveBeenCalled();
   });

@@ -1,0 +1,98 @@
+<div class="modal-backdrop" (click)="cerrarModal()" role="presentation">
+  <div
+    class="modal-dialog"
+    (click)="$event.stopPropagation()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-cancelacion-titulo">
+
+    <header class="modal-header">
+      <div class="modal-titulos">
+        <h2 id="modal-cancelacion-titulo" class="modal-titulo">Cancelar envío</h2>
+        <p class="modal-subtitulo">
+          Código: <strong>{{ envio.codigoSeguimiento }}</strong>
+        </p>
+        <ul class="efectos-accion">
+          @for (efecto of efectos; track efecto) {
+            <li>{{ efecto }}</li>
+          }
+        </ul>
+      </div>
+      <button
+        type="button"
+        class="btn-cerrar-modal"
+        (click)="cerrarModal()"
+        [disabled]="guardando()"
+        aria-label="Cerrar ventana">
+        &times;
+      </button>
+    </header>
+
+    <form [formGroup]="formulario" (ngSubmit)="enviar()" class="modal-cuerpo" novalidate>
+      <div class="campo-grupo">
+        <label for="motivo-cancelacion">Motivo de cancelación</label>
+        <select id="motivo-cancelacion" formControlName="motivo" class="input-control">
+          <option value="">Selecciona un motivo</option>
+          @for (m of motivos; track m.codigo) {
+            <option [value]="m.codigo">{{ m.texto }}</option>
+          }
+        </select>
+        @if (formulario.get('motivo')?.touched && formulario.get('motivo')?.errors?.['required']) {
+          <span class="error-campo">El motivo de cancelación es obligatorio.</span>
+        }
+      </div>
+
+      <div class="campo-grupo">
+        <div class="etiqueta-con-contador">
+          <label for="detalle-cancelacion">
+            Detalle del motivo
+            @if (esOtro) {
+              <span class="texto-obligatorio">(obligatorio)</span>
+            }
+          </label>
+          <span class="contador-caracteres">{{ contadorCaracteres }}/300</span>
+        </div>
+        <textarea
+          id="detalle-cancelacion"
+          formControlName="detalle"
+          rows="3"
+          maxlength="300"
+          placeholder="Describe el motivo de la cancelación..."
+          class="input-control"></textarea>
+        @if (formulario.errors?.['detalleObligatorioSiOtro'] && (formulario.get('detalle')?.touched || formulario.get('motivo')?.touched)) {
+          <span class="error-campo">El detalle es obligatorio cuando el motivo es Otro.</span>
+        }
+      </div>
+
+      @if (errorTraducido(); as err) {
+        <div class="alerta-error" role="alert">
+          <p class="mensaje-error"><strong>Error:</strong> {{ err.mensaje }}</p>
+          @if (err.detalles.length > 0) {
+            <ul class="detalles-error">
+              @for (d of err.detalles; track d) {
+                <li>{{ d }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <footer class="modal-footer">
+        <button
+          #botonCancelar
+          type="button"
+          class="cancelar btn btn-secundario"
+          [disabled]="guardando()"
+          (click)="cerrarModal()">
+          Volver
+        </button>
+        <button
+          type="submit"
+          class="confirmar peligro btn"
+          [disabled]="formulario.invalid || guardando()">
+          {{ guardando() ? 'Cancelando envío...' : 'Sí, cancelar envío' }}
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

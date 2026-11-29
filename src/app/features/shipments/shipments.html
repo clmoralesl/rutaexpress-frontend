@@ -500,3 +500,11 @@
   (aceptado)="alAceptarEnvio()"
   (cerrar)="cerrarAceptacion()">
 </app-aceptacion-modal>
+
+<app-cancelacion-modal
+  *ngIf="cancelacionModalVisible && envioSeleccionadoCancelacion"
+  [envio]="envioSeleccionadoCancelacion"
+  (cancelado)="alCancelarEnvio($event)"
+  (cerrar)="cerrarCancelacion()"
+  (desactualizado)="alDesactualizado()">
+</app-cancelacion-modal>

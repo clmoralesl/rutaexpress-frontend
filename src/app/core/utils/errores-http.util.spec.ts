@@ -48,6 +48,10 @@ describe('traducirErrorHttp', () => {
     expect(traducirErrorHttp(err(503, { codigo: 'CATALOGO_NO_DISPONIBLE' }), 'preregistro').mensaje).toContain('tarifas no está disponible');
     expect(traducirErrorHttp(err(0, null), 'cotizacion').mensaje).toContain('No fue posible conectar');
   });
+  it('409 ENVIO_NO_CANCELABLE en contexto cancelacion devuelve texto especifico', () => {
+    const e = err(409, { codigo: 'ENVIO_NO_CANCELABLE', mensaje: 'El envio 1 esta en estado ENTREGADO' });
+    expect(traducirErrorHttp(e, 'cancelacion').mensaje).toBe('El envío ya no se puede cancelar porque cambió de estado. La lista se actualizó.');
+  });
   it('transicionInvalidaEnCambioEstadoNoMuestraNombreTecnico', () => {
     const e = new HttpErrorResponse({ status: 400, error: { mensaje: 'Transicion invalida de CANCELADO a EN_BODEGA' } });
     expect(traducirErrorHttp(e, 'cambioEstado').mensaje).toContain('cambió de estado');

@@ -20,6 +20,7 @@ import { formatearClp } from '../../core/utils/formato.util';
 import { describirServicio } from '../../core/utils/servicio.util';
 import { traducirErrorHttp } from '../../core/utils/errores-http.util';
 import {
+  ACCIONES_ENVIO,
   AccionEnvio,
   accionPrincipal,
   accionesSecundarias,
@@ -36,6 +37,7 @@ import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
 import { AyudaPlegableComponent } from '../../shared/components/ayuda-plegable/ayuda-plegable.component';
 import { EtiquetaModalComponent } from './components/etiqueta-modal/etiqueta-modal.component';
 import { AceptacionModalComponent } from './components/aceptacion-modal/aceptacion-modal.component';
+import { CancelacionModalComponent } from './components/cancelacion-modal/cancelacion-modal.component';
 
 @Component({
   selector: 'app-shipments',
@@ -49,6 +51,7 @@ import { AceptacionModalComponent } from './components/aceptacion-modal/aceptaci
     ConfirmDialogComponent,
     EtiquetaModalComponent,
     AceptacionModalComponent,
+    CancelacionModalComponent,
     AyudaPlegableComponent
   ],
   templateUrl: './shipments.html',
@@ -93,6 +96,8 @@ export class Shipments implements OnInit {
 
   aceptacionModalVisible = false;
   envioSeleccionadoAceptacion: Envio | null = null;
+  cancelacionModalVisible = false;
+  envioSeleccionadoCancelacion: Envio | null = null;
 
   estado = '';
   fechaDesde = '';
@@ -376,6 +381,28 @@ export class Shipments implements OnInit {
     this.cargarEnvios();
   }
 
+  abrirCancelacion(envio: Envio): void {
+    this.envioSeleccionadoCancelacion = envio;
+    this.cancelacionModalVisible = true;
+  }
+
+  cerrarCancelacion(): void {
+    this.cancelacionModalVisible = false;
+    this.envioSeleccionadoCancelacion = null;
+  }
+
+  alCancelarEnvio(envio: Envio): void {
+    this.cerrarCancelacion();
+    const accion = ACCIONES_ENVIO.find((a) => a.id === 'cancelar')!;
+    this.mensaje = accion.mensajeExito(envio.codigoSeguimiento);
+    this.notifications.success(this.mensaje);
+    this.cargarEnvios();
+  }
+
+  alDesactualizado(): void {
+    this.cargarEnvios();
+  }
+
   alternarMenu(envioId: number): void {
     this.menuAbiertoId = this.menuAbiertoId === envioId ? null : envioId;
   }
@@ -400,6 +427,10 @@ export class Shipments implements OnInit {
     if (this.envioEnProceso !== null) return;
     if (accion.mecanismo === 'ACEPTACION') {
       this.abrirAceptacion(envio);
+      return;
+    }
+    if (accion.mecanismo === 'CANCELACION') {
+      this.abrirCancelacion(envio);
       return;
     }
     this.envioPendiente = envio;
