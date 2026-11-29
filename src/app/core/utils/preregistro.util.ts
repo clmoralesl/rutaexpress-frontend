@@ -9,6 +9,7 @@ export interface ValorPreregistro {
   pesoKg: number;
   medidas: ValorMedidas;
   remitenteEmail: string;
+  destinatarioEmail?: string | null;
   destino: { idComuna: number; calle: string; numero: string; complemento: string };
 }
 
@@ -29,6 +30,10 @@ export function construirSolicitudPreregistro(v: ValorPreregistro, esPersonal: b
   };
   if (esPersonal) {
     solicitud.remitenteEmail = v.remitenteEmail.trim();
+  }
+  const destinatarioEmail = v.destinatarioEmail?.trim();
+  if (destinatarioEmail) {
+    solicitud.destinatarioEmail = destinatarioEmail;
   }
   return solicitud;
 }

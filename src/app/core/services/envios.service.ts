@@ -81,6 +81,7 @@ export interface CrearEnvioRequest {
   anchoCm?: number;
   altoCm?: number;
   remitenteEmail?: string;
+  destinatarioEmail?: string;
 }
 
 export interface AceptarEnvioRequest {

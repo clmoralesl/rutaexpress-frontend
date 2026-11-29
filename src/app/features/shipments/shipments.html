@@ -71,6 +71,33 @@
             El correo del remitente es obligatorio para el personal y debe ser válido.
           </small>
         </div>
+
+        <!-- Correo Destinatario (Opcional para todos los roles, Issue #92) -->
+        <div class="campo">
+          <label for="pre-destinatario-email">Correo electrónico del destinatario (opcional)</label>
+          <input
+            id="pre-destinatario-email"
+            type="email"
+            placeholder="destinatario@correo.cl"
+            formControlName="destinatarioEmail">
+
+          <span class="texto-ayuda-campo">
+            Si lo informas, el destinatario recibirá avisos de aceptación, salida a reparto y entrega.
+          </span>
+
+          <small
+            *ngIf="
+              formularioEnvio.get('destinatarioEmail')?.touched &&
+              formularioEnvio.get('destinatarioEmail')?.invalid
+            ">
+            <span *ngIf="formularioEnvio.get('destinatarioEmail')?.errors?.['email']">
+              Ingresa un correo electrónico válido.
+            </span>
+            <span *ngIf="formularioEnvio.get('destinatarioEmail')?.errors?.['maxlength']">
+              El correo no puede exceder los 254 caracteres.
+            </span>
+          </small>
+        </div>
       </div>
 
       <!-- Sucursal y Servicio -->

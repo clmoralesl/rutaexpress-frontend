@@ -118,6 +118,7 @@ export class Shipments implements OnInit {
         { validators: [medidasCompletasONinguna] }
       ),
       remitenteEmail: [''],
+      destinatarioEmail: ['', [Validators.email, Validators.maxLength(254)]],
       destino: this.fb.group({
         idRegion: [0, [Validators.required, Validators.min(1)]],
         idComuna: [0, [Validators.required, Validators.min(1)]],
@@ -333,6 +334,7 @@ export class Shipments implements OnInit {
           pesoKg: 0,
           medidas: { largoCm: null, anchoCm: null, altoCm: null },
           remitenteEmail: '',
+          destinatarioEmail: '',
           destino: {
             idRegion: 0,
             idComuna: 0,
