@@ -41,6 +41,7 @@ describe('GlobalHttpErrorInterceptor', () => {
 
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('rutaexpress_url_retorno');
+      sessionStorage.removeItem('rutaexpress_ultimo_intento_401');
     }
   });
 
@@ -48,6 +49,7 @@ describe('GlobalHttpErrorInterceptor', () => {
     httpMock.verify();
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('rutaexpress_url_retorno');
+      sessionStorage.removeItem('rutaexpress_ultimo_intento_401');
     }
   });
 
@@ -126,6 +128,24 @@ describe('GlobalHttpErrorInterceptor', () => {
     expect(notificationServiceMock.warning).not.toHaveBeenCalled();
     expect(authServiceMock.iniciarSesion).not.toHaveBeenCalled();
   });
+
+  it('debe impedir otra reautenticacion tras un intento reciente', fakeAsync(() => {
+    sessionStorage.setItem('rutaexpress_ultimo_intento_401', String(Date.now()));
+
+    httpClient.get('/api/bff/envios').subscribe({
+      error: err => expect(err.status).toBe(401)
+    });
+
+    httpMock.expectOne('/api/bff/envios').flush(
+      'Unauthorized',
+      { status: 401, statusText: 'Unauthorized' }
+    );
+
+    tick(1600);
+
+    expect(authServiceMock.iniciarSesion).not.toHaveBeenCalled();
+    expect(notificationServiceMock.error).toHaveBeenCalled();
+  }));
 
   describe('Manejo de 401 y simulacion de token expirado (Criterio 4 y 6)', () => {
     it('debe capturar el error 401, guardar la URL de retorno y disparar reautenticacion controlada', fakeAsync(() => {

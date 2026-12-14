@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { MsalService } from '@azure/msal-angular';
+import { validarUrlRetorno } from './url-retorno.util';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -14,7 +15,7 @@ export class AuthService {
   ) {}
 
   iniciarSesion(urlRetorno?: string): void {
-    if (typeof window !== 'undefined' && urlRetorno) {
+    if (typeof window !== 'undefined' && urlRetorno && validarUrlRetorno(urlRetorno)) {
       sessionStorage.setItem('rutaexpress_url_retorno', urlRetorno);
     }
 
@@ -75,6 +76,7 @@ export class AuthService {
       sessionStorage.removeItem('rutaexpress_url_retorno');
       sessionStorage.removeItem('rutaexpress_login_completado');
       sessionStorage.removeItem('access_token');
+      sessionStorage.removeItem('rutaexpress_ultimo_intento_401');
     }
 
     this.msalService.logoutRedirect({

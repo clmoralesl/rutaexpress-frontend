@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
+import { validarUrlRetorno } from './core/auth/url-retorno.util';
 import { ToastComponent } from './shared/feedback/toast.component';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 
@@ -28,7 +29,7 @@ export class App implements OnInit {
       const urlRetorno = sessionStorage.getItem('rutaexpress_url_retorno');
       sessionStorage.removeItem('rutaexpress_url_retorno');
 
-      if (urlRetorno && urlRetorno !== '/login' && urlRetorno !== '/') {
+      if (urlRetorno && validarUrlRetorno(urlRetorno)) {
         this.router.navigateByUrl(urlRetorno);
       } else {
         this.router.navigate(['/dashboard']);

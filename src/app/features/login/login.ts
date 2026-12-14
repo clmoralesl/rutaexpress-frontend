@@ -4,6 +4,7 @@ import { MsalBroadcastService } from '@azure/msal-angular';
 import { InteractionStatus } from '@azure/msal-browser';
 import { filter, take } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { validarUrlRetorno } from '../../core/auth/url-retorno.util';
 import { SesionService } from '../../core/auth/sesion.service';
 
 /**
@@ -26,7 +27,7 @@ export class Login implements OnInit {
   private readonly msalBroadcast = inject(MsalBroadcastService);
 
   ngOnInit(): void {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    const returnUrl = validarUrlRetorno(this.route.snapshot.queryParamMap.get('returnUrl'));
     if (returnUrl && typeof window !== 'undefined') {
       sessionStorage.setItem('rutaexpress_url_retorno', returnUrl);
     }
@@ -46,7 +47,7 @@ export class Login implements OnInit {
   }
 
   iniciarSesionManual(): void {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? undefined;
+    const returnUrl = validarUrlRetorno(this.route.snapshot.queryParamMap.get('returnUrl')) ?? undefined;
     this.authService.iniciarSesion(returnUrl);
   }
 }

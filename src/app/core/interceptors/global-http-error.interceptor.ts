@@ -63,13 +63,26 @@ export class GlobalHttpErrorInterceptor implements HttpInterceptor {
       }
     }
 
+    if (typeof window !== 'undefined') {
+      const clave = 'rutaexpress_ultimo_intento_401';
+      const ultimo = Number(sessionStorage.getItem(clave) ?? '0');
+
+      if (Date.now() - ultimo < 60000) {
+        this.notificationService.error(
+          'No fue posible recuperar la sesion. Cierre sesion e ingrese nuevamente.'
+        );
+        return;
+      }
+
+      sessionStorage.setItem(clave, String(Date.now()));
+    }
+
     this.reautenticando = true;
     this.notificationService.warning(
       'Su sesión ha expirado o requiere autenticación. Redirigiendo al inicio de sesión...'
     );
 
     setTimeout(() => {
-      this.reautenticando = false;
       this.authService.iniciarSesion();
     }, 1500);
   }

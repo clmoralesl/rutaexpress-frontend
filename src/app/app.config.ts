@@ -128,6 +128,10 @@ export const appConfig: ApplicationConfig = {
 
       const msalService = inject(MsalService);
 
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('access_token');
+      }
+
       await msalService.instance.initialize();
 
       try {
