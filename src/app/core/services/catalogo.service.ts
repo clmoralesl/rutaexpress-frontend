@@ -1,4 +1,4 @@
-﻿import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { obtenerApiUrl } from '../config/config-ejecucion';
@@ -46,77 +46,63 @@ export class CatalogoService {
   private readonly apiUrl = `${obtenerApiUrl()}/api/bff/catalogo/servicios`;
 
 
-  // Dataset de contingencia local preconfigurado segun especificaciones de negocio
+  // Catalogo de contingencia inicial para ejecucion resiliente offline o en entornos de prueba
   private serviciosLocales: ServicioCatalogo[] = [
     {
       id: 1,
-      codigo: 'EXP-DOC',
-      nombre: 'Express Documentos',
-      descripcion: 'Envío prioritario de correspondencia y documentación urgente hasta 1.5kg con entrega en 24h hábiles.',
-      tipoVehiculo: 'Motocicleta Eléctrica Urbana',
-      tarifaBase: 2500,
-      precioPorKg: 800,
-      capacidadMaximaDiaria: 120,
-      capacidadDisponible: 74,
+      codigo: 'EXPRESS-24H',
+      nombre: 'Envio Express 24 Horas',
+      descripcion: 'Entrega garantizada en menos de 24 horas habiles en radio urbano metropolitano.',
+      tipoVehiculo: 'FURGON',
+      tarifaBase: 5000,
+      precioPorKg: 1200,
+      capacidadMaximaDiaria: 100,
+      capacidadDisponible: 99,
       activo: true,
-      fechaCreacion: '2026-10-15T08:00:00Z',
-      fechaActualizacion: '2026-10-19T10:30:00Z'
+      fechaCreacion: '2026-10-19T04:41:50',
+      fechaActualizacion: '2026-10-19T04:41:54'
     },
     {
       id: 2,
-      codigo: 'STD-URB',
-      nombre: 'Estándar Paquetería Urbana',
-      descripcion: 'Distribución multimodal consolidada dentro del anillo urbano regional con ventana de 48h.',
-      tipoVehiculo: 'Furgón Mediano 1.5T',
-      tarifaBase: 4200,
-      precioPorKg: 1200,
-      capacidadMaximaDiaria: 85,
-      capacidadDisponible: 31,
+      codigo: 'ESTANDAR',
+      nombre: 'Envio Estandar 48-72 Horas',
+      descripcion: 'Distribucion economica para encomiendas no urgentes con cobertura interurbana.',
+      tipoVehiculo: 'FURGON',
+      tarifaBase: 2490,
+      precioPorKg: 490,
+      capacidadMaximaDiaria: 120,
+      capacidadDisponible: 120,
       activo: true,
-      fechaCreacion: '2026-10-15T08:00:00Z',
-      fechaActualizacion: '2026-10-18T16:45:00Z'
+      fechaCreacion: '2026-10-20T01:41:02',
+      fechaActualizacion: '2026-10-20T01:41:02'
     },
     {
       id: 3,
-      codigo: 'ECO-CARGA',
-      nombre: 'Económico Carga Ligera',
-      descripcion: 'Transporte diferido de bultos medianos e insumos comerciales no perecibles con entrega en 72h.',
-      tipoVehiculo: 'Camioneta Utilitaria 1T',
-      tarifaBase: 6500,
-      precioPorKg: 950,
-      capacidadMaximaDiaria: 50,
-      capacidadDisponible: 12,
+      codigo: 'MISMO_DIA',
+      nombre: 'Entrega Mismo Dia (Same Day)',
+      descripcion: 'Despacho prioritario para compras realizadas antes de las 13:00 horas.',
+      tipoVehiculo: 'MOTO',
+      tarifaBase: 5490,
+      precioPorKg: 1190,
+      capacidadMaximaDiaria: 30,
+      capacidadDisponible: 30,
       activo: true,
-      fechaCreacion: '2026-10-16T09:15:00Z',
-      fechaActualizacion: '2026-10-19T11:00:00Z'
+      fechaCreacion: '2026-10-20T01:41:12',
+      fechaActualizacion: '2026-10-20T01:41:12'
     },
     {
       id: 4,
-      codigo: 'FRIO-FARM',
-      nombre: 'Cadena de Frío Farmacéutica',
-      descripcion: 'Envío especializado con monitoreo continuo de temperatura (+2°C a +8°C) para medicamentos y biológicos.',
-      tipoVehiculo: 'Furgón Refrigerado Isotérmico',
-      tarifaBase: 12000,
-      precioPorKg: 2500,
-      capacidadMaximaDiaria: 25,
-      capacidadDisponible: 8,
-      activo: true,
-      fechaCreacion: '2026-10-17T11:30:00Z',
-      fechaActualizacion: '2026-10-19T09:20:00Z'
-    },
-    {
-      id: 5,
-      codigo: 'MAS-VOL',
-      nombre: 'Carga Masiva Volumétrica',
-      descripcion: 'Solución logística palletizada para transferencias interbodega y despachos industriales.',
-      tipoVehiculo: 'Camión Troncal 5T Plataforma',
-      tarifaBase: 28000,
-      precioPorKg: 650,
+      codigo: 'CARGA_PESADA',
+      nombre: 'Transporte de Carga Pesada y Paletizada',
+      descripcion: 'Transporte especializado para bultos mayores a 30 kg o mercaderia volumetrica.',
+      tipoVehiculo: 'CAMION',
+      tarifaBase: 14990,
+      precioPorKg: 350,
       capacidadMaximaDiaria: 15,
-      capacidadDisponible: 3,
+      capacidadDisponible: 15,
       activo: true,
-      fechaCreacion: '2026-10-17T14:00:00Z',
-      fechaActualizacion: '2026-10-19T12:00:00Z'
+      fechaCreacion: '2026-10-20T01:41:12',
+      fechaActualizacion: '2026-10-20T01:41:12'
     }
   ];
 
