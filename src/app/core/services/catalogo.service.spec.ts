@@ -73,16 +73,28 @@ describe('CatalogoService', () => {
     req.flush(mockServicios);
   });
 
-  it('debe responder con catalogo de contingencia si el servidor falla (resiliencia offline)', () => {
+  it('debe responder con catalogo de contingencia si el servidor falla por red o 503 (resiliencia offline)', () => {
     service.listarServicios().subscribe(servicios => {
       expect(servicios).toBeDefined();
       expect(servicios.length).toBeGreaterThan(0);
-      expect(servicios.some(s => s.codigo === 'EXPRESS-24H')).toBeTrue();
+      expect(servicios.some(s => s.codigo === 'EXP-DOC' || s.codigo === 'EXPRESS-24H')).toBeTrue();
     });
 
     const req = httpMock.expectOne(apiUrl);
     expect(req.request.method).toBe('GET');
     req.flush('Error de conexion con BFF', { status: 503, statusText: 'Service Unavailable' });
+  });
+
+  it('debe propagar el error y no ocultar con contingencia ante 401 Unauthorized o 403 Forbidden', () => {
+    service.listarServicios().subscribe({
+      next: () => fail('No debe retornar contingencia ante error 401'),
+      error: (err) => {
+        expect(err.status).toBe(401);
+      }
+    });
+
+    const req = httpMock.expectOne(apiUrl);
+    req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
   });
 
   it('debe obtener un servicio especifico por su identificador', () => {

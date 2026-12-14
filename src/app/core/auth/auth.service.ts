@@ -1,4 +1,3 @@
-
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { MsalService } from '@azure/msal-angular';
@@ -14,36 +13,47 @@ export class AuthService {
     private readonly router: Router
   ) {}
 
-  iniciarSesion(): void {
+  iniciarSesion(urlRetorno?: string): void {
+    if (typeof window !== 'undefined' && urlRetorno) {
+      sessionStorage.setItem('rutaexpress_url_retorno', urlRetorno);
+    }
+
     this.msalService.loginRedirect({
       scopes: environment.azure.scopes
     }).subscribe();
   }
 
   obtenerNombreUsuario(): string {
-    const cuenta = this.msalService.instance.getActiveAccount();
+    const cuenta =
+      this.msalService.instance.getActiveAccount() ??
+      this.msalService.instance.getAllAccounts()[0] ??
+      null;
 
     return cuenta?.name ?? cuenta?.username ?? 'Usuario';
   }
 
   obtenerRoles(): string[] {
-    const token = sessionStorage.getItem('access_token');
+    const cuenta =
+      this.msalService.instance.getActiveAccount() ??
+      this.msalService.instance.getAllAccounts()[0] ??
+      null;
 
-    if (!token) {
+    if (!cuenta?.idTokenClaims) {
       return [];
     }
 
-    try {
-      const payloadBase64 = token.split('.')[1]
-        .replace(/-/g, '+')
-        .replace(/_/g, '/');
+    const claims = cuenta.idTokenClaims as Record<string, unknown>;
+    const rolesClaim = claims['roles'] ?? claims['role'];
 
-      const payload = JSON.parse(atob(payloadBase64));
-
-      return payload.roles ?? [];
-    } catch {
-      return [];
+    if (Array.isArray(rolesClaim)) {
+      return rolesClaim.map(r => String(r).trim()).filter(r => r.length > 0);
     }
+
+    if (typeof rolesClaim === 'string' && rolesClaim.trim() !== '') {
+      return [rolesClaim.trim()];
+    }
+
+    return [];
   }
 
   obtenerRolActivo(): string {
@@ -61,7 +71,11 @@ export class AuthService {
   }
 
   cerrarSesion(): void {
-    sessionStorage.removeItem('access_token');
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('rutaexpress_url_retorno');
+      sessionStorage.removeItem('rutaexpress_login_completado');
+      sessionStorage.removeItem('access_token');
+    }
 
     this.msalService.logoutRedirect({
       postLogoutRedirectUri: typeof window !== 'undefined' ? (window.location.origin + '/') : environment.azure.redirectUri

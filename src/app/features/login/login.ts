@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MsalBroadcastService } from '@azure/msal-angular';
 import { InteractionStatus } from '@azure/msal-browser';
 import { filter, take } from 'rxjs';
@@ -9,7 +9,7 @@ import { SesionService } from '../../core/auth/sesion.service';
 /**
  * Componente de acceso al sistema RutaExpress.
  * En cumplimiento de la decision D4, opera como redireccion directa:
- * - Si el usuario ya posee sesion activa, navega al dashboard.
+ * - Si el usuario ya posee sesion activa, navega al dashboard o a la URL solicitada.
  * - Si no posee sesion, espera el fin de interacciones pendientes e inicia el flujo de autenticacion con Microsoft.
  */
 @Component({
@@ -22,11 +22,18 @@ export class Login implements OnInit {
   private readonly sesion = inject(SesionService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly msalBroadcast = inject(MsalBroadcastService);
 
   ngOnInit(): void {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (returnUrl && typeof window !== 'undefined') {
+      sessionStorage.setItem('rutaexpress_url_retorno', returnUrl);
+    }
+
     if (this.sesion.autenticado()) {
-      this.router.navigate(['/dashboard']);
+      const destino = returnUrl && returnUrl !== '/login' ? returnUrl : '/dashboard';
+      this.router.navigateByUrl(destino);
       return;
     }
 
@@ -35,10 +42,11 @@ export class Login implements OnInit {
         filter((estado) => estado === InteractionStatus.None),
         take(1)
       )
-      .subscribe(() => this.authService.iniciarSesion());
+      .subscribe(() => this.authService.iniciarSesion(returnUrl ?? undefined));
   }
 
   iniciarSesionManual(): void {
-    this.authService.iniciarSesion();
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? undefined;
+    this.authService.iniciarSesion(returnUrl);
   }
 }

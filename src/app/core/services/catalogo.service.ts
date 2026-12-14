@@ -1,6 +1,6 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+﻿import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { obtenerApiUrl } from '../config/config-ejecucion';
 
 export interface ServicioCatalogo {
@@ -45,63 +45,78 @@ export class CatalogoService {
 
   private readonly apiUrl = `${obtenerApiUrl()}/api/bff/catalogo/servicios`;
 
-  // Catalogo de contingencia inicial para ejecucion resiliente offline o en entornos de prueba
+
+  // Dataset de contingencia local preconfigurado segun especificaciones de negocio
   private serviciosLocales: ServicioCatalogo[] = [
     {
       id: 1,
-      codigo: 'EXPRESS-24H',
-      nombre: 'Envio Express 24 Horas',
-      descripcion: 'Entrega garantizada en menos de 24 horas habiles en radio urbano metropolitano.',
-      tipoVehiculo: 'FURGON',
-      tarifaBase: 5000,
-      precioPorKg: 1200,
-      capacidadMaximaDiaria: 100,
-      capacidadDisponible: 99,
+      codigo: 'EXP-DOC',
+      nombre: 'Express Documentos',
+      descripcion: 'Envío prioritario de correspondencia y documentación urgente hasta 1.5kg con entrega en 24h hábiles.',
+      tipoVehiculo: 'Motocicleta Eléctrica Urbana',
+      tarifaBase: 2500,
+      precioPorKg: 800,
+      capacidadMaximaDiaria: 120,
+      capacidadDisponible: 74,
       activo: true,
-      fechaCreacion: '2026-10-19T04:41:50',
-      fechaActualizacion: '2026-10-19T04:41:54'
+      fechaCreacion: '2026-10-15T08:00:00Z',
+      fechaActualizacion: '2026-10-19T10:30:00Z'
     },
     {
       id: 2,
-      codigo: 'ESTANDAR',
-      nombre: 'Envio Estandar 48-72 Horas',
-      descripcion: 'Distribucion economica para encomiendas no urgentes con cobertura interurbana.',
-      tipoVehiculo: 'FURGON',
-      tarifaBase: 2490,
-      precioPorKg: 490,
-      capacidadMaximaDiaria: 120,
-      capacidadDisponible: 120,
+      codigo: 'STD-URB',
+      nombre: 'Estándar Paquetería Urbana',
+      descripcion: 'Distribución multimodal consolidada dentro del anillo urbano regional con ventana de 48h.',
+      tipoVehiculo: 'Furgón Mediano 1.5T',
+      tarifaBase: 4200,
+      precioPorKg: 1200,
+      capacidadMaximaDiaria: 85,
+      capacidadDisponible: 31,
       activo: true,
-      fechaCreacion: '2026-10-20T01:41:02',
-      fechaActualizacion: '2026-10-20T01:41:02'
+      fechaCreacion: '2026-10-15T08:00:00Z',
+      fechaActualizacion: '2026-10-18T16:45:00Z'
     },
     {
       id: 3,
-      codigo: 'MISMO_DIA',
-      nombre: 'Entrega Mismo Dia (Same Day)',
-      descripcion: 'Despacho prioritario para compras realizadas antes de las 13:00 horas.',
-      tipoVehiculo: 'MOTO',
-      tarifaBase: 5490,
-      precioPorKg: 1190,
-      capacidadMaximaDiaria: 30,
-      capacidadDisponible: 30,
+      codigo: 'ECO-CARGA',
+      nombre: 'Económico Carga Ligera',
+      descripcion: 'Transporte diferido de bultos medianos e insumos comerciales no perecibles con entrega en 72h.',
+      tipoVehiculo: 'Camioneta Utilitaria 1T',
+      tarifaBase: 6500,
+      precioPorKg: 950,
+      capacidadMaximaDiaria: 50,
+      capacidadDisponible: 12,
       activo: true,
-      fechaCreacion: '2026-10-20T01:41:12',
-      fechaActualizacion: '2026-10-20T01:41:12'
+      fechaCreacion: '2026-10-16T09:15:00Z',
+      fechaActualizacion: '2026-10-19T11:00:00Z'
     },
     {
       id: 4,
-      codigo: 'CARGA_PESADA',
-      nombre: 'Transporte de Carga Pesada y Paletizada',
-      descripcion: 'Transporte especializado para bultos mayores a 30 kg o mercaderia volumetrica.',
-      tipoVehiculo: 'CAMION',
-      tarifaBase: 14990,
-      precioPorKg: 350,
-      capacidadMaximaDiaria: 15,
-      capacidadDisponible: 15,
+      codigo: 'FRIO-FARM',
+      nombre: 'Cadena de Frío Farmacéutica',
+      descripcion: 'Envío especializado con monitoreo continuo de temperatura (+2°C a +8°C) para medicamentos y biológicos.',
+      tipoVehiculo: 'Furgón Refrigerado Isotérmico',
+      tarifaBase: 12000,
+      precioPorKg: 2500,
+      capacidadMaximaDiaria: 25,
+      capacidadDisponible: 8,
       activo: true,
-      fechaCreacion: '2026-10-20T01:41:12',
-      fechaActualizacion: '2026-10-20T01:41:12'
+      fechaCreacion: '2026-10-17T11:30:00Z',
+      fechaActualizacion: '2026-10-19T09:20:00Z'
+    },
+    {
+      id: 5,
+      codigo: 'MAS-VOL',
+      nombre: 'Carga Masiva Volumétrica',
+      descripcion: 'Solución logística palletizada para transferencias interbodega y despachos industriales.',
+      tipoVehiculo: 'Camión Troncal 5T Plataforma',
+      tarifaBase: 28000,
+      precioPorKg: 650,
+      capacidadMaximaDiaria: 15,
+      capacidadDisponible: 3,
+      activo: true,
+      fechaCreacion: '2026-10-17T14:00:00Z',
+      fechaActualizacion: '2026-10-19T12:00:00Z'
     }
   ];
 
@@ -114,22 +129,12 @@ export class CatalogoService {
     return JSON.parse(JSON.stringify(this.serviciosLocales));
   }
 
-  private getHeaders(): HttpHeaders {
-    let headers = new HttpHeaders();
-    if (typeof window !== 'undefined') {
-      const token = sessionStorage.getItem('access_token');
-      if (token) {
-        headers = headers.set('Authorization', `Bearer ${token}`);
-      }
-    }
-    return headers;
-  }
-
   /**
    * Consulta el listado de servicios del catalogo a traves del BFF con respaldo local.
+   * La autenticacion HTTP es gestionada transparentemente por MsalInterceptor.
    */
   listarServicios(): Observable<ServicioCatalogo[]> {
-    return this.http.get<ServicioCatalogo[]>(this.apiUrl, { headers: this.getHeaders() }).pipe(
+    return this.http.get<ServicioCatalogo[]>(this.apiUrl).pipe(
       map(servicios => {
         if (servicios && Array.isArray(servicios) && servicios.length > 0) {
           this.serviciosLocales = servicios;
@@ -137,7 +142,11 @@ export class CatalogoService {
         }
         return this.obtenerServiciosContingencia();
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        // No ocultar errores de autorizacion ni token expirado mediante contingencia
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         return of(this.obtenerServiciosContingencia());
       })
     );
@@ -147,8 +156,13 @@ export class CatalogoService {
    * Obtiene el detalle de un servicio por su identificador.
    */
   obtenerPorId(id: number): Observable<ServicioCatalogo | undefined> {
-    return this.http.get<ServicioCatalogo>(`${this.apiUrl}/${id}`, { headers: this.getHeaders() }).pipe(
-      catchError(() => of(this.serviciosLocales.find(s => s.id === id)))
+    return this.http.get<ServicioCatalogo>(`${this.apiUrl}/${id}`).pipe(
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
+        return of(this.serviciosLocales.find(s => s.id === id));
+      })
     );
   }
 
@@ -156,12 +170,15 @@ export class CatalogoService {
    * Registra un nuevo servicio en el catalogo logistico.
    */
   crearServicio(dto: CrearServicioDto): Observable<ServicioCatalogo> {
-    return this.http.post<ServicioCatalogo>(this.apiUrl, dto, { headers: this.getHeaders() }).pipe(
+    return this.http.post<ServicioCatalogo>(this.apiUrl, dto).pipe(
       map(nuevo => {
         this.serviciosLocales.push(nuevo);
         return nuevo;
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         const nuevoLocal: ServicioCatalogo = {
           id: this.serviciosLocales.length > 0 ? Math.max(...this.serviciosLocales.map(s => s.id)) + 1 : 1,
           codigo: dto.codigo.trim().toUpperCase(),
@@ -186,7 +203,7 @@ export class CatalogoService {
    * Actualiza tarifas o capacidad de un servicio existente.
    */
   actualizarServicio(id: number, dto: ActualizarServicioDto): Observable<ServicioCatalogo> {
-    return this.http.put<ServicioCatalogo>(`${this.apiUrl}/${id}`, dto, { headers: this.getHeaders() }).pipe(
+    return this.http.put<ServicioCatalogo>(`${this.apiUrl}/${id}`, dto).pipe(
       map(actualizado => {
         const index = this.serviciosLocales.findIndex(s => s.id === id);
         if (index !== -1) {
@@ -194,7 +211,10 @@ export class CatalogoService {
         }
         return actualizado;
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         const servicioExistente = this.serviciosLocales.find(s => s.id === id);
         if (servicioExistente) {
           if (dto.nombre !== undefined) servicioExistente.nombre = dto.nombre.trim();

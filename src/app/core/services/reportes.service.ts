@@ -1,6 +1,6 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+﻿import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { obtenerApiUrl } from '../config/config-ejecucion';
 
 export type RangoTemporal = 'ultimas24h' | 'ultimos7dias' | 'ultimomes' | 'historico';
@@ -192,32 +192,17 @@ export class ReportesService {
 
   constructor(private readonly http: HttpClient) {}
 
-  private getHeaders(): HttpHeaders {
-    let headers = new HttpHeaders();
-    if (typeof window !== 'undefined') {
-      const token = sessionStorage.getItem('access_token');
-      if (token) {
-        headers = headers.set('Authorization', `Bearer ${token}`);
-      }
-    }
-    return headers;
-  }
-
   /**
    * Obtiene los KPIs de resumen operacional y volumen horario.
+   * La autenticacion HTTP es gestionada por MsalInterceptor.
    */
   obtenerKpis(rango: RangoTemporal = 'ultimas24h'): Observable<KpisResumen> {
     const params = new HttpParams().set('rango', rango);
 
-    return this.http.get<KpisResumen>(`${this.baseUrl}/kpis`, {
-      headers: this.getHeaders(),
-      params
-    }).pipe(
+    return this.http.get<KpisResumen>(`${this.baseUrl}/kpis`, { params }).pipe(
       map(res => {
         if (res && res.totalEnvios !== undefined) {
           this.origenDatosActual = 'MOTOR_ANALITICO';
-          // Si el motor analitico retorno 0 envios en ultimas24h por ser ambiente de pruebas,
-          // enriquecer con datos representativos para que los graficos muestren curvas utiles
           if (res.totalEnvios === 0 && res.volumenPorHora.length === 0) {
             return this.obtenerKpisContingencia(rango);
           }
@@ -226,7 +211,10 @@ export class ReportesService {
         this.origenDatosActual = 'CONTINGENCIA';
         return this.obtenerKpisContingencia(rango);
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         this.origenDatosActual = 'CONTINGENCIA';
         return of(this.obtenerKpisContingencia(rango));
       })
@@ -239,10 +227,7 @@ export class ReportesService {
   obtenerTopServicios(rango: RangoTemporal = 'ultimos7dias'): Observable<TopServicio[]> {
     const params = new HttpParams().set('rango', rango);
 
-    return this.http.get<TopServicio[]>(`${this.baseUrl}/top-servicios`, {
-      headers: this.getHeaders(),
-      params
-    }).pipe(
+    return this.http.get<TopServicio[]>(`${this.baseUrl}/top-servicios`, { params }).pipe(
       map(res => {
         if (res && res.length > 0) {
           this.origenDatosActual = 'MOTOR_ANALITICO';
@@ -251,7 +236,10 @@ export class ReportesService {
         this.origenDatosActual = 'CONTINGENCIA';
         return this.obtenerTopServiciosContingencia();
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         this.origenDatosActual = 'CONTINGENCIA';
         return of(this.obtenerTopServiciosContingencia());
       })
@@ -262,9 +250,7 @@ export class ReportesService {
    * Obtiene el rendimiento y efectividad de entrega por operador / courier.
    */
   obtenerRendimientoCouriers(): Observable<RendimientoCourier[]> {
-    return this.http.get<RendimientoCourier[]>(`${this.baseUrl}/rendimiento-couriers`, {
-      headers: this.getHeaders()
-    }).pipe(
+    return this.http.get<RendimientoCourier[]>(`${this.baseUrl}/rendimiento-couriers`).pipe(
       map(res => {
         if (res && res.length > 0) {
           this.origenDatosActual = 'MOTOR_ANALITICO';
@@ -273,7 +259,10 @@ export class ReportesService {
         this.origenDatosActual = 'CONTINGENCIA';
         return this.obtenerRendimientoCouriersContingencia();
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         this.origenDatosActual = 'CONTINGENCIA';
         return of(this.obtenerRendimientoCouriersContingencia());
       })

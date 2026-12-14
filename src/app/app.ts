@@ -15,12 +15,24 @@ export class App implements OnInit {
   private readonly router = inject(Router);
 
   ngOnInit(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
     const loginCompletado =
       sessionStorage.getItem('rutaexpress_login_completado');
 
     if (loginCompletado === 'true') {
       sessionStorage.removeItem('rutaexpress_login_completado');
-      this.router.navigate(['/dashboard']);
+
+      const urlRetorno = sessionStorage.getItem('rutaexpress_url_retorno');
+      sessionStorage.removeItem('rutaexpress_url_retorno');
+
+      if (urlRetorno && urlRetorno !== '/login' && urlRetorno !== '/') {
+        this.router.navigateByUrl(urlRetorno);
+      } else {
+        this.router.navigate(['/dashboard']);
+      }
     }
   }
 }

@@ -36,6 +36,7 @@ import {
 import { routes } from './app.routes';
 import { environment } from '../environments/environment';
 import { msalInterceptorConfigFactory } from './core/auth/msal.config';
+import { GlobalHttpErrorInterceptor } from './core/interceptors/global-http-error.interceptor';
 
 export function inicializarOffsetScroll(scroller: ViewportScroller): () => [number, number] {
   const calculadorOffset = (): [number, number] => [
@@ -62,8 +63,13 @@ export function msalInstanceFactory(): IPublicClientApplication {
 export function msalGuardConfigFactory(): MsalGuardConfiguration {
   return {
     interactionType: InteractionType.Redirect,
-    authRequest: {
-      scopes: environment.azure.scopes
+    authRequest: (_authService, state) => {
+      if (typeof window !== 'undefined' && state?.url) {
+        sessionStorage.setItem('rutaexpress_url_retorno', state.url);
+      }
+      return {
+        scopes: environment.azure.scopes
+      };
     }
   };
 }
@@ -89,6 +95,12 @@ export const appConfig: ApplicationConfig = {
     {
       provide: HTTP_INTERCEPTORS,
       useClass: MsalInterceptor,
+      multi: true
+    },
+
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: GlobalHttpErrorInterceptor,
       multi: true
     },
 
@@ -122,28 +134,17 @@ export const appConfig: ApplicationConfig = {
         const resultado =
           await msalService.instance.handleRedirectPromise();
 
-        if (!resultado?.account) {
-          return;
+        if (resultado?.account) {
+          msalService.instance.setActiveAccount(resultado.account);
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem(
+              'rutaexpress_login_completado',
+              'true'
+            );
+          }
+        } else if (!msalService.instance.getActiveAccount() && msalService.instance.getAllAccounts().length > 0) {
+          msalService.instance.setActiveAccount(msalService.instance.getAllAccounts()[0]);
         }
-
-        msalService.instance.setActiveAccount(resultado.account);
-
-        const tokenResult =
-          await msalService.instance.acquireTokenSilent({
-            account: resultado.account,
-            scopes: environment.azure.scopes
-          });
-
-        sessionStorage.setItem(
-          'access_token',
-          tokenResult.accessToken
-        );
-
-        sessionStorage.setItem(
-          'rutaexpress_login_completado',
-          'true'
-        );
-
       } catch (error) {
         console.error(
           'Error procesando la redirección de Microsoft',
