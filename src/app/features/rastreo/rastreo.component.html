@@ -19,7 +19,7 @@
               name="codigo"
               [ngModel]="codigo()"
               (ngModelChange)="codigo.set($event)"
-              placeholder="Ej: RTX-2026-0001"
+              placeholder="Ej: RTX-2026-AB12CD"
               maxlength="50"
               autocomplete="off"
               spellcheck="false"
@@ -41,21 +41,22 @@
         </div>
       </form>
 
-      <!-- Codigos de Demostracion Rapida para Entorno Local -->
-      <div class="panel-ejemplos">
-        <span class="etiqueta-ejemplos">Códigos de prueba para demostración:</span>
-        <div class="lista-pills">
-          @for (item of codigosDemostracion; track item.codigo) {
-            <button
-              type="button"
-              class="pill-codigo"
-              (click)="seleccionarEjemplo(item.codigo)"
-              [title]="item.descripcion">
-              {{ item.codigo }} ({{ item.estado }})
-            </button>
-          }
+      @if (mostrarCodigosDemostracion) {
+        <div class="panel-ejemplos">
+          <span class="etiqueta-ejemplos">Códigos de prueba para demostración:</span>
+          <div class="lista-pills">
+            @for (item of codigosDemostracion; track item.codigo) {
+              <button
+                type="button"
+                class="pill-codigo"
+                (click)="seleccionarEjemplo(item.codigo)"
+                [title]="item.descripcion">
+                {{ item.codigo }} ({{ item.estado }})
+              </button>
+            }
+          </div>
         </div>
-      </div>
+      }
     </section>
 
     <!-- Estado de Carga con Skeletons -->
@@ -70,9 +71,12 @@
       <div class="alerta-error" role="alert">
         <div class="icono-alerta" aria-hidden="true">!</div>
         <div class="contenido-alerta">
-          <strong>No fue posible encontrar el envío</strong>
+          <strong>{{ tituloError() }}</strong>
           <p>{{ mensajeError() }}</p>
-          <span class="consejo-error">Verifica que el código coincida con el número de tu comprobante o selecciona uno de los códigos de demostración arriba.</span>
+          <span class="consejo-error">{{ consejoError() }}</span>
+          @if (puedeReintentar()) {
+            <button type="button" class="boton-reintentar" (click)="buscar()">Reintentar</button>
+          }
         </div>
       </div>
     }

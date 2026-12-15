@@ -1,6 +1,7 @@
 export const environment = {
   production: true,
   configEjecucionObligatoria: true,
+  mostrarCodigosDemostracion: false,
 
   apiUrl: '', // Sin uso en produccion: la URL se lee de /config.js
 

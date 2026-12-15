@@ -8,7 +8,9 @@ import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
 import { LineaTiempoEnvioComponent } from '../../shared/components/linea-tiempo-envio/linea-tiempo-envio.component';
 import { hitosDesdeSeguimiento } from '../../shared/components/linea-tiempo-envio/hitos-linea-tiempo';
 import { construirUrlRastreo } from '../../core/utils/guia-preregistro.util';
+import { environment } from '../../../environments/environment';
 import {
+  ErrorSeguimiento,
   EstadoSeguimiento,
   RastreoService,
   SeguimientoEnvio
@@ -18,6 +20,12 @@ interface PasoDefinicion {
   codigo: EstadoSeguimiento;
   nombre: string;
   subtitulo: string;
+}
+
+interface CodigoDemostracion {
+  codigo: string;
+  estado: EstadoSeguimiento;
+  descripcion: string;
 }
 
 @Component({
@@ -38,6 +46,9 @@ export class RastreoComponent implements OnInit {
   codigo = signal('');
   cargando = signal(false);
   mensajeError = signal('');
+  tituloError = signal('');
+  consejoError = signal('');
+  puedeReintentar = signal(false);
   seguimiento = signal<SeguimientoEnvio | null>(null);
   qrSvg = signal<SafeHtml | null>(null);
   urlSeguimiento = signal('');
@@ -55,7 +66,17 @@ export class RastreoComponent implements OnInit {
     { codigo: 'ENTREGADO', nombre: '5. Entregado', subtitulo: 'Recepción conforme' }
   ];
 
-  readonly codigosDemostracion = this.rastreoService.obtenerCodigosDemostracion();
+  readonly mostrarCodigosDemostracion = environment.mostrarCodigosDemostracion;
+  readonly codigosDemostracion: CodigoDemostracion[] = environment.mostrarCodigosDemostracion
+    ? [
+      { codigo: 'RTX-2026-0001', estado: 'ENTREGADO', descripcion: 'Entregado (Stgo ➔ Valparaíso)' },
+      { codigo: 'RTX-2026-0002', estado: 'EN_RUTA', descripcion: 'En Ruta (Concepción ➔ La Serena)' },
+      { codigo: 'RTX-2026-0003', estado: 'EN_BODEGA', descripcion: 'En Bodega (Antofagasta ➔ Stgo)' },
+      { codigo: 'RTX-2026-0004', estado: 'ACEPTADO', descripcion: 'Aceptado (Temuco ➔ Pto. Montt)' },
+      { codigo: 'RTX-2026-0005', estado: 'CREADO', descripcion: 'Creado (Arica ➔ Iquique)' },
+      { codigo: 'RTX-2026-0006-C', estado: 'CANCELADO', descripcion: 'Cancelado (Stgo ➔ Rancagua)' }
+    ]
+    : [];
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(params => {
@@ -80,16 +101,23 @@ export class RastreoComponent implements OnInit {
     const codigoLimpio = this.codigo().trim().toUpperCase();
 
     this.mensajeError.set('');
+    this.tituloError.set('');
+    this.consejoError.set('');
+    this.puedeReintentar.set(false);
     this.seguimiento.set(null);
     this.qrSvg.set(null);
 
     if (!codigoLimpio) {
       this.mensajeError.set('Por favor, ingresa un código de seguimiento.');
+      this.tituloError.set('Código requerido');
+      this.consejoError.set('Ingresa el código que aparece en tu comprobante.');
       return;
     }
 
     if (!/^[A-Z0-9-]{4,50}$/.test(codigoLimpio)) {
       this.mensajeError.set('El formato del código no es válido. Debe contener entre 4 y 50 caracteres alfanuméricos.');
+      this.tituloError.set('Código no válido');
+      this.consejoError.set('Revisa el formato del código e inténtalo nuevamente.');
       return;
     }
 
@@ -121,6 +149,22 @@ export class RastreoComponent implements OnInit {
       error: (error: Error) => {
         this.cargando.set(false);
         this.mensajeError.set(error.message || 'No fue posible consultar el seguimiento. Inténtalo nuevamente.');
+        this.puedeReintentar.set(error instanceof ErrorSeguimiento && error.tipo === 'CONEXION');
+
+        if (error instanceof ErrorSeguimiento && error.tipo === 'NO_ENCONTRADO') {
+          this.tituloError.set('No se encontró el envío');
+          this.consejoError.set('Verifica que el código coincida con el número de tu comprobante.');
+          return;
+        }
+
+        if (error instanceof ErrorSeguimiento && error.tipo === 'CONEXION') {
+          this.tituloError.set('No fue posible conectar');
+          this.consejoError.set('Revisa tu conexión e inténtalo nuevamente.');
+          return;
+        }
+
+        this.tituloError.set('No fue posible consultar el seguimiento');
+        this.consejoError.set('Inténtalo nuevamente en unos momentos.');
       }
     });
   }
