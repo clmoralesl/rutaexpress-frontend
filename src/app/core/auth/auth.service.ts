@@ -33,28 +33,69 @@ export class AuthService {
     return cuenta?.name ?? cuenta?.username ?? 'Usuario';
   }
 
-  obtenerRoles(): string[] {
-    const cuenta =
-      this.msalService.instance.getActiveAccount() ??
-      this.msalService.instance.getAllAccounts()[0] ??
-      null;
+  private rolesApi: string[] = [];
+  private cuentaRoles: string | null = null;
+  private versionRoles = 0;
 
-    if (!cuenta?.idTokenClaims) {
+  limpiarRoles(): void {
+    this.versionRoles++;
+    this.rolesApi = [];
+    this.cuentaRoles = null;
+  }
+
+  async cargarRoles(): Promise<void> {
+    this.limpiarRoles();
+
+    const version = this.versionRoles;
+    const cuenta = this.msalService.instance.getActiveAccount();
+
+    if (!cuenta) return;
+
+    try {
+      const resultado = await this.msalService.instance.acquireTokenSilent({
+        account: cuenta,
+        scopes: environment.azure.scopes
+      });
+
+      if (
+        version !== this.versionRoles ||
+        cuenta.homeAccountId !==
+          this.msalService.instance.getActiveAccount()?.homeAccountId
+      ) {
+        return;
+      }
+
+      const partes = resultado.accessToken.split('.');
+      if (partes.length !== 3) return;
+
+      const payload = partes[1]
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
+
+      const claims = JSON.parse(atob(payload));
+
+      this.rolesApi = Array.isArray(claims.roles)
+        ? claims.roles
+            .filter((rol: unknown) => typeof rol === 'string')
+            .map((rol: string) => rol.replace(/^ROLE_/, ''))
+        : [];
+
+      this.cuentaRoles = cuenta.homeAccountId;
+    } catch {
+      if (version === this.versionRoles) {
+        this.limpiarRoles();
+      }
+    }
+  }
+
+  obtenerRoles(): string[] {
+    const cuenta = this.msalService.instance.getActiveAccount();
+
+    if (!cuenta || cuenta.homeAccountId !== this.cuentaRoles) {
       return [];
     }
 
-    const claims = cuenta.idTokenClaims as Record<string, unknown>;
-    const rolesClaim = claims['roles'] ?? claims['role'];
-
-    if (Array.isArray(rolesClaim)) {
-      return rolesClaim.map(r => String(r).trim()).filter(r => r.length > 0);
-    }
-
-    if (typeof rolesClaim === 'string' && rolesClaim.trim() !== '') {
-      return [rolesClaim.trim()];
-    }
-
-    return [];
+    return [...this.rolesApi];
   }
 
   obtenerRolActivo(): string {
@@ -72,6 +113,7 @@ export class AuthService {
   }
 
   cerrarSesion(): void {
+    this.limpiarRoles();
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('rutaexpress_url_retorno');
       sessionStorage.removeItem('rutaexpress_login_completado');

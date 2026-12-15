@@ -281,7 +281,14 @@ export class ReportesComponent implements OnInit {
         this.origenDatos.set(this.reportesService.origenDatos);
         this.cargando.set(false);
       },
-      error: () => {
+      error: err => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.kpis.set(null);
+          this.estadoSeleccionado.set(null);
+          this.puntoSeleccionadoVolumen.set(null);
+          this.cargando.set(false);
+          return;
+        }
         this.kpis.set(this.reportesService.obtenerKpisContingencia(rango));
         this.origenDatos.set('CONTINGENCIA');
         this.cargando.set(false);
@@ -290,12 +297,24 @@ export class ReportesComponent implements OnInit {
 
     this.reportesService.obtenerTopServicios(rango).subscribe({
       next: top => this.topServicios.set(top),
-      error: () => this.topServicios.set(this.reportesService.obtenerTopServiciosContingencia())
+      error: err => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.topServicios.set([]);
+          return;
+        }
+        this.topServicios.set(this.reportesService.obtenerTopServiciosContingencia());
+      }
     });
 
     this.reportesService.obtenerRendimientoCouriers().subscribe({
       next: couriers => this.rendimientoCouriers.set(couriers),
-      error: () => this.rendimientoCouriers.set(this.reportesService.obtenerRendimientoCouriersContingencia())
+      error: err => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.rendimientoCouriers.set([]);
+          return;
+        }
+        this.rendimientoCouriers.set(this.reportesService.obtenerRendimientoCouriersContingencia());
+      }
     });
   }
 

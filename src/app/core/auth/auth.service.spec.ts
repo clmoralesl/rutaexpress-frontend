@@ -13,7 +13,8 @@ describe('AuthService', () => {
     mockMsalService = {
       instance: {
         getActiveAccount: jasmine.createSpy('getActiveAccount').and.returnValue(null),
-        getAllAccounts: jasmine.createSpy('getAllAccounts').and.returnValue([])
+        getAllAccounts: jasmine.createSpy('getAllAccounts').and.returnValue([]),
+        acquireTokenSilent: jasmine.createSpy('acquireTokenSilent')
       },
       loginRedirect: jasmine.createSpy('loginRedirect').and.returnValue(of(void 0)),
       logoutRedirect: jasmine.createSpy('logoutRedirect').and.returnValue(of(void 0))
@@ -54,72 +55,108 @@ describe('AuthService', () => {
   });
 
   describe('obtenerRoles', () => {
-    it('debe retornar un arreglo vacio si no hay cuenta activa ni en lista', () => {
-      mockMsalService.instance.getActiveAccount.and.returnValue(null);
-      mockMsalService.instance.getAllAccounts.and.returnValue([]);
+    function configurarToken(roles: string[]): void {
+      mockMsalService.instance.getActiveAccount.and.returnValue({
+        homeAccountId: 'cuenta-prueba'
+      });
 
+      const payload = btoa(JSON.stringify({ roles }));
+
+      mockMsalService.instance.acquireTokenSilent.and.resolveTo({
+        accessToken: `header.${payload}.signature`
+      });
+    }
+
+    it('retorna vacio sin cuenta activa', async () => {
+      await service.cargarRoles();
       expect(service.obtenerRoles()).toEqual([]);
       expect(service.obtenerRolActivo()).toBe('Sin rol');
     });
 
-    it('debe retornar roles desde idTokenClaims cuando es un arreglo', () => {
-      const cuenta = {
-        name: 'Carlos Morales',
-        idTokenClaims: {
-          roles: ['ADMIN', 'OPERADOR']
-        }
-      };
-      mockMsalService.instance.getActiveAccount.and.returnValue(cuenta);
+    it('obtiene roles del token adquirido mediante MSAL', async () => {
+      configurarToken(['ADMIN', 'OPERADOR']);
+      await service.cargarRoles();
 
-      const roles = service.obtenerRoles();
-      expect(roles).toEqual(['ADMIN', 'OPERADOR']);
+      expect(service.obtenerRoles()).toEqual(['ADMIN', 'OPERADOR']);
       expect(service.obtenerRolActivo()).toBe('ADMIN');
       expect(service.tieneRol('ADMIN')).toBeTrue();
       expect(service.tieneRol('CLIENTE')).toBeFalse();
+      expect(mockMsalService.instance.acquireTokenSilent)
+        .toHaveBeenCalled();
     });
 
-    it('debe retornar rol unico cuando idTokenClaims.roles es un string', () => {
-      const cuenta = {
-        name: 'Operador Bodega',
-        idTokenClaims: {
-          roles: 'OPERADOR'
-        }
-      };
-      mockMsalService.instance.getActiveAccount.and.returnValue(cuenta);
-
-      expect(service.obtenerRoles()).toEqual(['OPERADOR']);
-      expect(service.obtenerRolActivo()).toBe('OPERADOR');
+    it('normaliza el prefijo ROLE_', async () => {
+      configurarToken(['ROLE_ADMIN']);
+      await service.cargarRoles();
+      expect(service.obtenerRoles()).toEqual(['ADMIN']);
     });
 
-    it('debe soportar la claim role (singular) como alternativa', () => {
-      const cuenta = {
-        name: 'Auditor Logistico',
-        idTokenClaims: {
-          role: ['AUDITOR']
-        }
-      };
-      mockMsalService.instance.getActiveAccount.and.returnValue(cuenta);
-
-      expect(service.obtenerRoles()).toEqual(['AUDITOR']);
+    it('retorna vacio cuando el token no contiene roles', async () => {
+      configurarToken([]);
+      await service.cargarRoles();
+      expect(service.obtenerRoles()).toEqual([]);
     });
 
-    it('debe retornar vacio si idTokenClaims no contiene roles', () => {
-      const cuenta = {
-        name: 'Usuario Comun',
-        idTokenClaims: {}
-      };
-      mockMsalService.instance.getActiveAccount.and.returnValue(cuenta);
+    it('no conserva roles al cambiar de cuenta', async () => {
+      configurarToken(['ADMIN']);
+      await service.cargarRoles();
+
+      mockMsalService.instance.getActiveAccount.and.returnValue({
+        homeAccountId: 'otra-cuenta'
+      });
+
+      expect(service.obtenerRoles()).toEqual([]);
+      expect(service.tieneRol('ADMIN')).toBeFalse();
+    });
+
+    it('limpia los roles al cerrar sesion', async () => {
+      configurarToken(['ADMIN']);
+      await service.cargarRoles();
+
+      service.cerrarSesion();
 
       expect(service.obtenerRoles()).toEqual([]);
     });
 
-    it('no debe depender de sessionStorage para obtener los roles (Criterio 3)', () => {
-      sessionStorage.setItem('access_token', 'token_invalido_que_no_debe_leerse');
-      mockMsalService.instance.getActiveAccount.and.returnValue({
-        idTokenClaims: { roles: ['CLIENTE'] }
+    it('rechaza un token con formato invalido', async () => {
+      configurarToken(['ADMIN']);
+      await service.cargarRoles();
+
+      mockMsalService.instance.acquireTokenSilent.and.resolveTo({
+        accessToken: 'token-invalido'
       });
 
+      await service.cargarRoles();
+      expect(service.obtenerRoles()).toEqual([]);
+    });
+
+    it('descarta una adquisicion pendiente despues del logout', async () => {
+      configurarToken(['ADMIN']);
+
+      const carga = service.cargarRoles();
+      service.cerrarSesion();
+      await carga;
+
+      expect(service.obtenerRoles()).toEqual([]);
+    });
+
+    it('no depende del token manual de sessionStorage', async () => {
+      sessionStorage.setItem('access_token', 'token_invalido');
+      configurarToken(['CLIENTE']);
+      await service.cargarRoles();
       expect(service.obtenerRoles()).toEqual(['CLIENTE']);
+    });
+
+    it('no concede roles si falla la adquisicion del token', async () => {
+      configurarToken(['ADMIN']);
+      await service.cargarRoles();
+
+      mockMsalService.instance.acquireTokenSilent.and.rejectWith(
+        new Error('Token expirado')
+      );
+
+      await service.cargarRoles();
+      expect(service.obtenerRoles()).toEqual([]);
     });
   });
 

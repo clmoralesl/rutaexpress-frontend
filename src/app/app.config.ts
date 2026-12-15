@@ -1,3 +1,4 @@
+import { AuthService } from './core/auth/auth.service';
 import {
   ApplicationConfig,
   inject,
@@ -127,6 +128,7 @@ export const appConfig: ApplicationConfig = {
       inicializarOffsetScroll(inject(ViewportScroller));
 
       const msalService = inject(MsalService);
+      const authService = inject(AuthService);
 
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('access_token');
@@ -155,6 +157,7 @@ export const appConfig: ApplicationConfig = {
           error
         );
       }
+      await authService.cargarRoles();
     })
   ]
 };

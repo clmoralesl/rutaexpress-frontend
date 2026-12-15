@@ -140,7 +140,12 @@ export class CatalogoComponent implements OnInit {
         }
         this.cargando.set(false);
       },
-      error: () => {
+      error: err => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.servicios.set([]);
+          this.cargando.set(false);
+          return;
+        }
         this.servicios.set(this.catalogoService.obtenerServiciosContingencia());
         this.origenDatos.set('CONTINGENCIA');
         this.cargando.set(false);
@@ -150,7 +155,7 @@ export class CatalogoComponent implements OnInit {
   }
 
   esAdmin(): boolean {
-    return this.authService.tieneRol('ROLE_ADMIN');
+    return this.authService.tieneRol('ADMIN');
   }
 
   calcularPorcentajeDisponible(servicio: ServicioCatalogo): number {
@@ -251,6 +256,7 @@ export class CatalogoComponent implements OnInit {
         },
         error: err => {
           this.guardando.set(false);
+          if (err?.status === 401 || err?.status === 403) return;
           this.notificationService.error(err.message || 'Error al actualizar el servicio.');
         }
       });
@@ -274,6 +280,7 @@ export class CatalogoComponent implements OnInit {
         },
         error: err => {
           this.guardando.set(false);
+          if (err?.status === 401 || err?.status === 403) return;
           this.notificationService.error(err.message || 'Error al crear el servicio.');
         }
       });
