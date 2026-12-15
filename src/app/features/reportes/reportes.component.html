@@ -16,10 +16,10 @@
     </div>
 
     <div class="acciones-encabezado">
-      <div class="origen-datos-badge" [class.es-online]="origenDatos() === 'MOTOR_ANALITICO'">
+      <div class="origen-datos-badge" [class.es-online]="estadoDatos().enLinea">
         <span class="punto-estado"></span>
         <span class="texto-origen">
-          {{ origenDatos() === 'MOTOR_ANALITICO' ? 'Motor Analitico Kafka (En Linea)' : 'Modo Contingencia Local' }}
+          {{ estadoDatos().texto }}
         </span>
       </div>
 
@@ -86,8 +86,22 @@
   }
 
   <!-- Contenido Analitico Cargado -->
-  @if (!cargando() && kpis()) {
+  @if (!cargando()) {
 
+    @if (errorKpis(); as error) {
+      <app-empty-state
+        [title]="error.titulo"
+        [message]="error.mensaje"
+        [error]="true"
+        [reintentable]="true"
+        (reintentar)="cargarKpis()"
+      />
+    } @else if (!hayKpis()) {
+      <app-empty-state
+        title="Sin envíos en este periodo"
+        message="El servidor no registra envíos para el periodo seleccionado."
+      />
+    } @else {
     <!-- Tarjetas KPI Destacadas en la Parte Superior -->
     <section class="grid-resumen-kpis" aria-label="Metricas operacionales clave">
       <article class="tarjeta-kpi">
@@ -133,25 +147,13 @@
           <span class="subtexto-kpi">{{ kpis()!.totalActivos }} paquetes en ruta o bodega</span>
         </div>
       </article>
-
-      <article class="tarjeta-kpi">
-        <div class="icono-kpi icono-facturacion">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <line x1="12" y1="1" x2="12" y2="23"></line>
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-          </svg>
-        </div>
-        <div class="cuerpo-kpi">
-          <span class="etiqueta-kpi">Facturacion Estimada</span>
-          <strong class="valor-kpi">{{ facturacionEstimadaFormateada() }}</strong>
-          <span class="subtexto-kpi">Basada en entregas completadas</span>
-        </div>
-      </article>
     </section>
+    }
 
     <!-- Grilla de Graficos Analiticos -->
     <div class="grid-graficos">
 
+      @if (hayKpis()) {
       <!-- ===================================================================== -->
       <!-- GRAFICO 1: VOLUMEN DE ENVIOS POR HORA / INTERVALO (LINEAS Y BARRAS) -->
       <!-- ===================================================================== -->
@@ -343,6 +345,8 @@
         }
       </section>
 
+      }
+
       <!-- ===================================================================== -->
       <!-- GRAFICO 3: TOP DE SERVICIOS MAS SOLICITADOS (BARRAS HORIZONTALES) -->
       <!-- ===================================================================== -->
@@ -355,7 +359,17 @@
           </div>
         </div>
 
-        @if (topServicios().length > 0) {
+        @if (cargandoTop()) {
+          <app-skeleton height="160px" />
+        } @else if (errorTop(); as error) {
+          <app-empty-state
+            [title]="error.titulo"
+            [message]="error.mensaje"
+            [error]="true"
+            [reintentable]="true"
+            (reintentar)="cargarTopServicios()"
+          />
+        } @else if (topServicios().length > 0) {
           <div class="lista-barras-horizontales">
             @for (servicio of topServicios(); track servicio.servicioNombre; let i = $index) {
               <div class="fila-barra-horizontal">
@@ -402,7 +416,17 @@
           </div>
         </div>
 
-        @if (rendimientoCouriers().length > 0) {
+        @if (cargandoRendimiento()) {
+          <app-skeleton height="160px" />
+        } @else if (errorRendimiento(); as error) {
+          <app-empty-state
+            [title]="error.titulo"
+            [message]="error.mensaje"
+            [error]="true"
+            [reintentable]="true"
+            (reintentar)="cargarRendimiento()"
+          />
+        } @else if (rendimientoCouriers().length > 0) {
           <div class="tabla-contenedor">
             <table class="tabla-rendimiento" role="table">
               <thead>

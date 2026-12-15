@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable } from 'rxjs';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import {
   CatalogoService,
@@ -73,29 +75,40 @@ describe('CatalogoService', () => {
     req.flush(mockServicios);
   });
 
-  it('debe responder con catalogo de contingencia si el servidor falla por red o 503 (resiliencia offline)', () => {
-    service.listarServicios().subscribe(servicios => {
-      expect(servicios).toBeDefined();
-      expect(servicios.length).toBeGreaterThan(0);
-      expect(servicios.some(s => s.codigo === 'EXP-DOC' || s.codigo === 'EXPRESS-24H')).toBeTrue();
-    });
-
-    const req = httpMock.expectOne(apiUrl);
-    expect(req.request.method).toBe('GET');
-    req.flush('Error de conexion con BFF', { status: 503, statusText: 'Service Unavailable' });
+  it('debe entregar una lista vacia valida sin sustituirla', () => {
+    let recibido: ServicioCatalogo[] | undefined;
+    service.listarServicios().subscribe(servicios => (recibido = servicios));
+    httpMock.expectOne(apiUrl).flush([]);
+    expect(recibido).toEqual([]);
   });
 
-  it('debe propagar el error y no ocultar con contingencia ante 401 Unauthorized o 403 Forbidden', () => {
-    service.listarServicios().subscribe({
-      next: () => fail('No debe retornar contingencia ante error 401'),
-      error: (err) => {
-        expect(err.status).toBe(401);
-      }
-    });
+  const dto: CrearServicioDto = {
+    codigo: 'X', nombre: 'X', tipoVehiculo: 'MOTO', tarifaBase: 1, precioPorKg: 1, capacidadMaximaDiaria: 1
+  };
+  const operaciones: { nombre: string; url: string; ejecutar: () => Observable<unknown> }[] = [
+    { nombre: 'GET lista', url: apiUrl, ejecutar: () => service.listarServicios() },
+    { nombre: 'GET detalle', url: `${apiUrl}/1`, ejecutar: () => service.obtenerPorId(1) },
+    { nombre: 'POST', url: apiUrl, ejecutar: () => service.crearServicio(dto) },
+    { nombre: 'PUT', url: `${apiUrl}/1`, ejecutar: () => service.actualizarServicio(1, { nombre: 'X' }) }
+  ];
 
-    const req = httpMock.expectOne(apiUrl);
-    req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
-  });
+  for (const operacion of operaciones) {
+    for (const status of [0, 401, 403, 500, 503]) {
+      it(`${operacion.nombre} propaga el error ${status} sin emitir exito ni reintentar`, () => {
+        const exito = jasmine.createSpy('exito');
+        let error: HttpErrorResponse | undefined;
+        operacion.ejecutar().subscribe({ next: exito, error: err => (error = err) });
+
+        const req = httpMock.expectOne(operacion.url);
+        if (status === 0) req.error(new ProgressEvent('error'));
+        else req.flush('fallo', { status, statusText: 'Error' });
+
+        expect(exito).not.toHaveBeenCalled();
+        expect(error?.status).toBe(status);
+        httpMock.expectNone(operacion.url);
+      });
+    }
+  }
 
   it('debe obtener un servicio especifico por su identificador', () => {
     service.obtenerPorId(1).subscribe(servicio => {

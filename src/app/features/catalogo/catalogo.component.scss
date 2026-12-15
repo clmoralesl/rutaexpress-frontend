@@ -268,21 +268,6 @@ $color-peligro-fondo: #fef2f2;
               background-color: #10b981;
             }
           }
-
-          &.origen-contingencia {
-            background-color: #f8fafc;
-            color: #475569;
-            border: 1px solid #cbd5e1;
-
-            &::before {
-              content: '';
-              display: inline-block;
-              width: 6px;
-              height: 6px;
-              border-radius: 50%;
-              background-color: #94a3b8;
-            }
-          }
         }
       }
     }

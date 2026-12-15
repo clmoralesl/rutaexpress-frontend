@@ -20,9 +20,7 @@ function exigirLista<T>(respuesta: T[] | null): T[] {
 
 /**
  * Lecturas del Dashboard (issue #25).
- * Consulta directamente el BFF porque los servicios de reportes, catalogo y auditoria
- * reemplazan los errores y las respuestas vacias por datos de contingencia (issue #72).
- * Aqui los errores HTTP siempre se propagan al bloque que los solicito.
+ * Los errores HTTP se propagan al bloque que los solicito; nunca se reemplazan por otros datos.
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardService {

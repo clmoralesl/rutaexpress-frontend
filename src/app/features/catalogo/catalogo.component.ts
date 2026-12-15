@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import {
   FormBuilder,
@@ -15,9 +16,22 @@ import {
   CrearServicioDto,
   ServicioCatalogo
 } from '../../core/services/catalogo.service';
+import { ErrorVista, describirErrorConsulta, traducirErrorHttp } from '../../core/utils/errores-http.util';
 import { EmptyStateComponent } from '../../shared/feedback/empty-state.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
+
+function describirErrorGuardadoIncierto(status: number): string {
+  if (status >= 500) return 'El servidor no pudo procesar la solicitud.';
+  if (status === 0) return 'No fue posible conectar con el servidor.';
+  return 'No se recibió una confirmación válida del servidor.';
+}
+
+/** Fallo de escritura. 'incierto' indica que no se sabe si el servidor alcanzo a guardar. */
+interface ErrorGuardado extends ErrorVista {
+  detalles: string[];
+  incierto: boolean;
+}
 
 @Component({
   selector: 'app-catalogo',
@@ -39,7 +53,8 @@ export class CatalogoComponent implements OnInit {
   readonly servicios = signal<ServicioCatalogo[]>([]);
   readonly cargando = signal<boolean>(true);
   readonly guardando = signal<boolean>(false);
-  readonly origenDatos = signal<'ORACLE_DB' | 'CONTINGENCIA'>('CONTINGENCIA');
+  readonly errorCarga = signal<ErrorVista | null>(null);
+  readonly errorGuardado = signal<ErrorGuardado | null>(null);
 
   // Filtros de busqueda y exploracion
   readonly terminoBusqueda = signal<string>('');
@@ -85,7 +100,7 @@ export class CatalogoComponent implements OnInit {
         !termino ||
         servicio.codigo.toLowerCase().includes(termino) ||
         servicio.nombre.toLowerCase().includes(termino) ||
-        servicio.descripcion.toLowerCase().includes(termino);
+        (servicio.descripcion ?? '').toLowerCase().includes(termino);
 
       const coincideVehiculo =
         vehiculo === 'TODOS' || servicio.tipoVehiculo === vehiculo;
@@ -109,8 +124,6 @@ export class CatalogoComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // Carga inicial inmediata con contingencia para evitar estado vacio mientras responde el servidor
-    this.servicios.set(this.catalogoService.obtenerServiciosContingencia());
     this.cargarServicios();
   }
 
@@ -129,29 +142,41 @@ export class CatalogoComponent implements OnInit {
 
   cargarServicios(): void {
     this.cargando.set(true);
+    this.errorCarga.set(null);
+    this.servicios.set([]);
+
     this.catalogoService.listarServicios().subscribe({
       next: lista => {
-        if (lista && lista.length > 0) {
-          this.servicios.set(lista);
-          this.origenDatos.set('ORACLE_DB');
-        } else {
-          this.servicios.set(this.catalogoService.obtenerServiciosContingencia());
-          this.origenDatos.set('CONTINGENCIA');
-        }
+        this.servicios.set(lista ?? []);
         this.cargando.set(false);
       },
-      error: err => {
-        if (err?.status === 401 || err?.status === 403) {
-          this.servicios.set([]);
-          this.cargando.set(false);
-          return;
-        }
-        this.servicios.set(this.catalogoService.obtenerServiciosContingencia());
-        this.origenDatos.set('CONTINGENCIA');
+      error: (err: unknown) => {
+        this.errorCarga.set(describirErrorConsulta(err));
         this.cargando.set(false);
-        this.notificationService.error('No fue posible sincronizar el catalogo con el servidor. Se cargaron datos de contingencia.');
       }
     });
+  }
+
+  /**
+   * Conserva el modal y el formulario tras una escritura fallida. Nunca reintenta por si solo.
+   */
+  private registrarErrorGuardado(err: unknown): void {
+    this.guardando.set(false);
+
+    const status = err instanceof HttpErrorResponse ? err.status : -1;
+    const incierto = status < 400 || status >= 500;
+    if (incierto) {
+      this.errorGuardado.set({
+        titulo: 'No se confirmó el guardado',
+        mensaje: `${describirErrorGuardadoIncierto(status)} Verifica el catálogo antes de volver a guardar.`,
+        detalles: [],
+        incierto
+      });
+      return;
+    }
+
+    const { mensaje, detalles } = traducirErrorHttp(err, 'cotizacion');
+    this.errorGuardado.set({ titulo: 'No se guardó el servicio', mensaje, detalles, incierto });
   }
 
   esAdmin(): boolean {
@@ -221,11 +246,18 @@ export class CatalogoComponent implements OnInit {
   }
 
   cerrarModal(): void {
+    if (this.guardando()) return;
+    const guardadoIncierto = this.errorGuardado()?.incierto ?? false;
+    this.errorGuardado.set(null);
     this.modalVisible.set(false);
     this.servicioForm.reset();
+    // El servidor pudo haber guardado: se refresca la lista (solo lectura) para que se pueda verificar
+    if (guardadoIncierto) this.cargarServicios();
   }
 
   guardarServicio(): void {
+    if (!this.esAdmin() || this.guardando()) return;
+    this.errorGuardado.set(null);
     if (this.servicioForm.invalid) {
       this.servicioForm.markAllAsTouched();
       this.notificationService.error('Revise los campos obligatorios del formulario.');
@@ -251,14 +283,10 @@ export class CatalogoComponent implements OnInit {
         next: actualizado => {
           this.guardando.set(false);
           this.cerrarModal();
-          this.notificationService.success(`Servicio "${actualizado.nombre}" actualizado exitosamente.`);
+          this.notificationService.success(`Servicio "${actualizado?.nombre ?? dto.nombre}" actualizado exitosamente.`);
           this.cargarServicios();
         },
-        error: err => {
-          this.guardando.set(false);
-          if (err?.status === 401 || err?.status === 403) return;
-          this.notificationService.error(err.message || 'Error al actualizar el servicio.');
-        }
+        error: (err: unknown) => this.registrarErrorGuardado(err)
       });
     } else {
       const dto: CrearServicioDto = {
@@ -275,14 +303,10 @@ export class CatalogoComponent implements OnInit {
         next: creado => {
           this.guardando.set(false);
           this.cerrarModal();
-          this.notificationService.success(`Servicio "${creado.nombre}" incorporado al catalogo.`);
+          this.notificationService.success(`Servicio "${creado?.nombre ?? dto.nombre}" incorporado al catalogo.`);
           this.cargarServicios();
         },
-        error: err => {
-          this.guardando.set(false);
-          if (err?.status === 401 || err?.status === 403) return;
-          this.notificationService.error(err.message || 'Error al crear el servicio.');
-        }
+        error: (err: unknown) => this.registrarErrorGuardado(err)
       });
     }
   }

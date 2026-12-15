@@ -32,6 +32,7 @@
   </header>
 
   <!-- Tarjetas KPI de Red y Capacidad -->
+  @if (!cargando() && !errorCarga()) {
   <section class="grid-resumen" aria-label="Metricas globales de la red">
     <article class="tarjeta-kpi">
       <div class="icono-kpi icono-servicios">
@@ -92,6 +93,7 @@
       </div>
     </article>
   </section>
+  }
 
   <!-- Panel de Tabla Interactiva de Servicios -->
   <section class="panel-catalogo">
@@ -99,10 +101,12 @@
       <div class="titulos-panel">
         <h2 class="subtitulo-seccion">Servicios y Tarifas Vigentes</h2>
         <div class="meta-panel">
-          <span class="contador-registros">{{ serviciosFiltrados().length }} resultado(s)</span>
-          <span class="insignia-origen" [class.origen-oracle]="origenDatos() === 'ORACLE_DB'" [class.origen-contingencia]="origenDatos() === 'CONTINGENCIA'">
-            {{ origenDatos() === 'ORACLE_DB' ? 'Base de Datos Oracle Cloud ATP (En Linea)' : 'Modo Contingencia Local' }}
-          </span>
+          @if (!cargando() && !errorCarga()) {
+            <span class="contador-registros">{{ serviciosFiltrados().length }} resultado(s)</span>
+            <span class="insignia-origen origen-oracle">
+              Datos del servidor
+            </span>
+          }
         </div>
       </div>
 
@@ -153,10 +157,18 @@
       <div class="contenedor-esqueleto">
         <app-skeleton [rows]="4" />
       </div>
+    } @else if (errorCarga(); as error) {
+      <app-empty-state
+        [title]="error.titulo"
+        [message]="error.mensaje"
+        [error]="true"
+        [reintentable]="true"
+        (reintentar)="cargarServicios()"
+      />
     } @else if (serviciosFiltrados().length === 0) {
       <app-empty-state
-        title="Sin servicios encontrados"
-        message="No se encontraron servicios logísticos que coincidan con los filtros aplicados."
+        [title]="servicios().length === 0 ? 'Catálogo vacío' : 'Sin servicios encontrados'"
+        [message]="servicios().length === 0 ? 'No hay servicios registrados.' : 'No hay servicios que coincidan con los filtros.'"
       />
     } @else {
       <!-- Tabla de Datos -->
@@ -443,6 +455,21 @@
               </div>
             }
           </div>
+
+          @if (errorGuardado(); as error) {
+            <app-empty-state
+              [title]="error.titulo"
+              [message]="error.mensaje"
+              [error]="true"
+            />
+            @if (error.detalles.length > 0) {
+              <ul>
+                @for (detalle of error.detalles; track $index) {
+                  <li>{{ detalle }}</li>
+                }
+              </ul>
+            }
+          }
 
           <footer class="modal-footer">
             <button type="button" class="btn btn-secundario" (click)="cerrarModal()">

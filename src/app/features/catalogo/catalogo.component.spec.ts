@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, RouterLink } from '@angular/router';
 import { By } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CatalogoComponent } from './catalogo.component';
 import { CatalogoService, ServicioCatalogo } from '../../core/services/catalogo.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -72,10 +72,8 @@ describe('CatalogoComponent', () => {
     const catalogoSpy = jasmine.createSpyObj('CatalogoService', [
       'listarServicios',
       'crearServicio',
-      'actualizarServicio',
-      'obtenerServiciosContingencia'
+      'actualizarServicio'
     ]);
-    catalogoSpy.obtenerServiciosContingencia.and.returnValue(mockServicios);
     catalogoSpy.listarServicios.and.returnValue(of(mockServicios));
 
     const authSpy = jasmine.createSpyObj('AuthService', ['tieneRol', 'obtenerRolActivo']);
@@ -307,16 +305,158 @@ describe('CatalogoComponent', () => {
     });
   });
 
-  describe('Manejo de Errores de Red', () => {
-    it('debe notificar error si falla la carga inicial de servicios', () => {
-      catalogoService.listarServicios.and.returnValue(
-        throwError(() => new Error('Fallo de comunicacion'))
-      );
+  const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const botonReintentar = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-empty-state button');
 
+  describe('Estados de carga, vacio y error', () => {
+    it('no muestra servicios ni insignia mientras responde el servidor', () => {
+      catalogoService.listarServicios.and.returnValue(new Subject<ServicioCatalogo[]>());
       component.cargarServicios();
+      fixture.detectChanges();
 
-      expect(component.cargando()).toBeFalse();
-      expect(notificationService.error).toHaveBeenCalled();
+      expect(component.servicios()).toEqual([]);
+      expect(fixture.nativeElement.querySelector('.insignia-origen')).toBeNull();
+    });
+
+    for (const respuesta of [[], null]) {
+      it(`muestra catalogo vacio ante una respuesta valida ${JSON.stringify(respuesta)}`, () => {
+        catalogoService.listarServicios.and.returnValue(of(respuesta as unknown as ServicioCatalogo[]));
+        component.cargarServicios();
+        fixture.detectChanges();
+
+        expect(component.servicios()).toEqual([]);
+        expect(component.errorCarga()).toBeNull();
+        expect(texto()).toContain('No hay servicios registrados.');
+        expect(botonReintentar()).toBeNull();
+      });
+    }
+
+    it('distingue filtros sin coincidencias de un catalogo vacio', () => {
+      component.terminoBusqueda.set('sin-coincidencias');
+      fixture.detectChanges();
+      expect(texto()).toContain('No hay servicios que coincidan con los filtros.');
+    });
+
+    const titulos: Record<number, string> = {
+      0: 'Sin conexión', 401: 'Sesión expirada', 403: 'Acceso restringido', 500: 'Servidor no disponible'
+    };
+    for (const status of [0, 401, 403, 500]) {
+      it(`muestra el error ${status} diferenciado y permite reintentar`, () => {
+        catalogoService.listarServicios.and.returnValue(
+          throwError(() => new HttpErrorResponse({ status }))
+        );
+        component.cargarServicios();
+        fixture.detectChanges();
+
+        expect(component.servicios()).toEqual([]);
+        expect(texto()).toContain(titulos[status]);
+        expect(fixture.nativeElement.querySelector('.insignia-origen')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.grid-resumen')).toBeNull();
+        // El interceptor global ya notifica; el componente no duplica el aviso
+        expect(notificationService.error).not.toHaveBeenCalled();
+
+        catalogoService.listarServicios.and.returnValue(of(mockServicios));
+        botonReintentar()!.click();
+        fixture.detectChanges();
+
+        expect(component.errorCarga()).toBeNull();
+        expect(component.servicios().length).toBe(4);
+      });
+    }
+  });
+
+  describe('Escrituras fallidas', () => {
+    const preparar = (modo: 'crear' | 'editar'): jasmine.Spy => {
+      authService.tieneRol.and.returnValue(true);
+      if (modo === 'crear') component.abrirModalCrear();
+      else component.abrirModalEditar(mockServicios[0]);
+      component.servicioForm.patchValue({ codigo: 'NUEVO-01', nombre: 'Nombre escrito' });
+      return modo === 'crear' ? catalogoService.crearServicio : catalogoService.actualizarServicio;
+    };
+
+    for (const modo of ['crear', 'editar'] as const) {
+      for (const status of [0, 401, 403, 409, 500]) {
+        it(`${modo}: ante ${status} conserva el formulario, no informa exito ni reintenta`, () => {
+          const operacion = preparar(modo);
+          operacion.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+          catalogoService.listarServicios.calls.reset();
+
+          component.guardarServicio();
+          fixture.detectChanges();
+
+          expect(operacion).toHaveBeenCalledTimes(1);
+          expect(notificationService.success).not.toHaveBeenCalled();
+          expect(component.modalVisible()).toBeTrue();
+          expect(component.guardando()).toBeFalse();
+          expect(component.servicioForm.get('nombre')?.value).toBe('Nombre escrito');
+          expect(component.errorGuardado()?.incierto).toBe(status === 0 || status === 500);
+          expect(fixture.nativeElement.querySelector('.error-state')).not.toBeNull();
+          expect(botonReintentar()).toBeNull();
+          expect(catalogoService.listarServicios).not.toHaveBeenCalled();
+        });
+      }
+    }
+
+    it('muestra el motivo enviado por el servidor cuando rechaza el guardado', () => {
+      preparar('crear').and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { mensaje: 'Ya existe un servicio con ese codigo.' }
+      })));
+      component.guardarServicio();
+      fixture.detectChanges();
+      expect(texto()).toContain('Ya existe un servicio con ese codigo.');
+    });
+
+    it('muestra el detalle de validacion del servidor', () => {
+      preparar('crear').and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 400, error: { errores: { tarifaBase: 'La tarifa debe ser mayor a cero.' } }
+      })));
+      component.guardarServicio();
+      fixture.detectChanges();
+      expect(texto()).toContain('La tarifa debe ser mayor a cero.');
+    });
+
+    it('refresca la lista al cerrar el modal solo si el guardado quedo incierto', () => {
+      const operacion = preparar('crear');
+      operacion.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      component.guardarServicio();
+      catalogoService.listarServicios.calls.reset();
+      component.cerrarModal();
+      expect(catalogoService.listarServicios).not.toHaveBeenCalled();
+
+      preparar('crear');
+      operacion.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      component.guardarServicio();
+      component.cerrarModal();
+      expect(catalogoService.listarServicios).toHaveBeenCalledTimes(1);
+      expect(component.errorGuardado()).toBeNull();
+    });
+
+    it('ignora un segundo envio y el cierre mientras guarda', () => {
+      const operacion = preparar('crear');
+      operacion.and.returnValue(new Subject<ServicioCatalogo>());
+
+      component.guardarServicio();
+      component.guardarServicio();
+      component.cerrarModal();
+
+      expect(operacion).toHaveBeenCalledTimes(1);
+      expect(component.modalVisible()).toBeTrue();
+      expect(notificationService.success).not.toHaveBeenCalled();
+    });
+
+    it('no envia escrituras si el usuario no es administrador', () => {
+      const operacion = preparar('crear');
+      authService.tieneRol.and.returnValue(false);
+      component.guardarServicio();
+      expect(operacion).not.toHaveBeenCalled();
+    });
+
+    it('acepta un 2xx sin cuerpo como exito', () => {
+      preparar('editar').and.returnValue(of(null));
+      component.guardarServicio();
+      expect(notificationService.success).toHaveBeenCalledWith('Servicio "Nombre escrito" actualizado exitosamente.');
+      expect(component.modalVisible()).toBeFalse();
     });
   });
 });

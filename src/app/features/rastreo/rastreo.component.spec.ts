@@ -4,7 +4,11 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { RastreoComponent } from './rastreo.component';
-import { RastreoService, SeguimientoEnvio } from '../../core/services/rastreo.service';
+import {
+  ErrorSeguimiento,
+  RastreoService,
+  SeguimientoEnvio
+} from '../../core/services/rastreo.service';
 import { NotificationService } from '../../shared/feedback/notification.service';
 
 describe('RastreoComponent', () => {
@@ -31,13 +35,7 @@ describe('RastreoComponent', () => {
   };
 
   beforeEach(async () => {
-    const rastreoSpy = jasmine.createSpyObj('RastreoService', [
-      'consultarSeguimiento',
-      'obtenerCodigosDemostracion'
-    ]);
-    rastreoSpy.obtenerCodigosDemostracion.and.returnValue([
-      { codigo: 'RTX-2026-0001', estado: 'ENTREGADO', descripcion: 'Demo' }
-    ]);
+    const rastreoSpy = jasmine.createSpyObj('RastreoService', ['consultarSeguimiento']);
 
     const notifSpy = jasmine.createSpyObj('NotificationService', ['success', 'error', 'info', 'warning']);
 
@@ -90,7 +88,7 @@ describe('RastreoComponent', () => {
 
   it('debe capturar error del servicio y mostrar alerta amigable', () => {
     rastreoService.consultarSeguimiento.and.returnValue(
-      throwError(() => new Error('No se encontró el envío solicitado.'))
+      throwError(() => new ErrorSeguimiento('NO_ENCONTRADO', 'No se encontró el envío.'))
     );
 
     component.codigo.set('INEXISTENTE');
@@ -98,15 +96,35 @@ describe('RastreoComponent', () => {
 
     expect(component.cargando()).toBeFalse();
     expect(component.seguimiento()).toBeNull();
-    expect(component.mensajeError()).toBe('No se encontró el envío solicitado.');
+    expect(component.mensajeError()).toBe('No se encontró el envío.');
+    expect(component.tituloError()).toBe('No se encontró el envío');
+    expect(component.puedeReintentar()).toBeFalse();
   });
 
-  it('debe seleccionar un codigo de demostracion y ejecutar la busqueda', () => {
+  it('debe seleccionar un codigo de demostracion en desarrollo', () => {
     rastreoService.consultarSeguimiento.and.returnValue(of(mockEnvio));
+
     component.seleccionarEjemplo('RTX-2026-0001');
 
     expect(component.codigo()).toBe('RTX-2026-0001');
     expect(rastreoService.consultarSeguimiento).toHaveBeenCalledWith('RTX-2026-0001');
+  });
+
+  it('debe mostrar opcion de reintento ante error de conexion', () => {
+    rastreoService.consultarSeguimiento.and.returnValue(
+      throwError(() => new ErrorSeguimiento(
+        'CONEXION',
+        'No fue posible conectar con el servidor de seguimiento.'
+      ))
+    );
+
+    component.codigo.set('RTX-2026-0001');
+    component.buscar();
+    fixture.detectChanges();
+
+    expect(component.puedeReintentar()).toBeTrue();
+    expect(component.tituloError()).toBe('No fue posible conectar');
+    expect(fixture.nativeElement.querySelector('.boton-reintentar')).not.toBeNull();
   });
 
   it('qrUsaGeneradorUnico', async () => {

@@ -77,3 +77,23 @@ export function traducirErrorHttp(error: unknown, contexto: ContextoError): Erro
   if (error.status === 409 || error.status === 422) return simple(mensajeServidor(cuerpo, 'La solicitud no cumple las reglas del servicio.'));
   return simple(MENSAJE_GENERICO);
 }
+
+export interface ErrorVista { titulo: string; mensaje: string; }
+
+/** Describe un fallo de consulta para mostrarlo en EmptyStateComponent, diferenciando red, 401, 403 y 5xx. */
+export function describirErrorConsulta(error: unknown): ErrorVista {
+  const status = error instanceof HttpErrorResponse ? error.status : null;
+  if (status === 0) {
+    return { titulo: 'Sin conexión', mensaje: 'No fue posible conectar con el servidor. Revisa tu conexión e intenta nuevamente.' };
+  }
+  if (status === 401) {
+    return { titulo: 'Sesión expirada', mensaje: 'Tu sesión no es válida o ha expirado. Inicia sesión nuevamente.' };
+  }
+  if (status === 403) {
+    return { titulo: 'Acceso restringido', mensaje: 'Tu perfil no tiene permiso para consultar esta información.' };
+  }
+  if (status !== null && status >= 500) {
+    return { titulo: 'Servidor no disponible', mensaje: 'El servidor no pudo procesar la consulta. Intenta nuevamente en unos minutos.' };
+  }
+  return { titulo: 'Error al consultar', mensaje: 'No fue posible obtener la información solicitada.' };
+}

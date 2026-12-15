@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { traducirErrorHttp, leerRetryAfter, ESPERA_POR_DEFECTO_SEGUNDOS } from './errores-http.util';
+import { describirErrorConsulta, traducirErrorHttp, leerRetryAfter, ESPERA_POR_DEFECTO_SEGUNDOS } from './errores-http.util';
 
 const err = (status: number, error: unknown, headers?: Record<string, string>) =>
   new HttpErrorResponse({ status, error, headers: new HttpHeaders(headers ?? {}) });
@@ -70,5 +70,16 @@ describe('leerRetryAfter', () => {
     expect(leerRetryAfter('9999')).toBe(300);
     expect(leerRetryAfter('Wed, 21 Oct 2026 07:28:00 GMT')).toBe(ESPERA_POR_DEFECTO_SEGUNDOS);
     expect(leerRetryAfter(null)).toBe(ESPERA_POR_DEFECTO_SEGUNDOS);
+  });
+});
+
+describe('describirErrorConsulta', () => {
+  it('diferencia red, 401, 403, 5xx y el resto', () => {
+    const titulo = (status: number) => describirErrorConsulta(new HttpErrorResponse({ status })).titulo;
+    expect([0, 401, 403, 500, 503, 404].map(titulo)).toEqual([
+      'Sin conexión', 'Sesión expirada', 'Acceso restringido',
+      'Servidor no disponible', 'Servidor no disponible', 'Error al consultar'
+    ]);
+    expect(describirErrorConsulta(new Error('x')).titulo).toBe('Error al consultar');
   });
 });
