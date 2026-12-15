@@ -2,13 +2,8 @@ import { PERMISOS } from './core/auth/roles';
 import { Routes } from '@angular/router';
 import { MsalGuard } from '@azure/msal-angular';
 
-import { Login } from './features/login/login';
-import { Dashboard } from './features/dashboard/dashboard';
 import { Landing } from './features/landing/landing';
 import { RastreoComponent } from './features/rastreo/rastreo.component';
-import { CatalogoComponent } from './features/catalogo/catalogo.component';
-import { AuditoriaComponent } from './features/auditoria/auditoria.component';
-import { ReportesComponent } from './features/reportes/reportes.component';
 import { rolesGuard } from './core/auth/roles.guard';
 
 export const routes: Routes = [
@@ -19,7 +14,7 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    component: Login
+    loadComponent: () => import('./features/login/login').then(m => m.Login)
   },
   {
     path: 'cotizar',
@@ -35,27 +30,27 @@ export const routes: Routes = [
   },
   {
     path: 'catalogo',
-    component: CatalogoComponent,
+    loadComponent: () => import('./features/catalogo/catalogo.component').then(m => m.CatalogoComponent),
     canActivate: [MsalGuard]
   },
   {
     path: 'auditoria',
-    component: AuditoriaComponent,
+    loadComponent: () => import('./features/auditoria/auditoria.component').then(m => m.AuditoriaComponent),
     canActivate: [MsalGuard, rolesGuard(...PERMISOS.AUDITORIA)]
   },
   {
     path: 'auditoria/:envioId',
-    component: AuditoriaComponent,
+    loadComponent: () => import('./features/auditoria/auditoria.component').then(m => m.AuditoriaComponent),
     canActivate: [MsalGuard, rolesGuard(...PERMISOS.AUDITORIA_ENVIO)]
   },
   {
     path: 'reportes',
-    component: ReportesComponent,
+    loadComponent: () => import('./features/reportes/reportes.component').then(m => m.ReportesComponent),
     canActivate: [MsalGuard, rolesGuard(...PERMISOS.REPORTES)]
   },
   {
     path: 'dashboard',
-    component: Dashboard,
+    loadComponent: () => import('./features/dashboard/dashboard').then(m => m.Dashboard),
     canActivate: [MsalGuard, rolesGuard(...PERMISOS.DASHBOARD)]
   },
   {
