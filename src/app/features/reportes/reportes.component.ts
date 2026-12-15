@@ -101,13 +101,13 @@ export class ReportesComponent implements OnInit, OnDestroy {
   // KPIs formateados computados
   readonly leadTimeFormateado = computed(() => {
     const k = this.kpis();
-    if (!k || k.leadTimePromedioHoras === null || k.leadTimePromedioHoras === undefined) return '0.0 hrs';
+    if (!k || k.leadTimePromedioHoras === null || k.leadTimePromedioHoras === undefined) return 'Sin datos';
     return `${k.leadTimePromedioHoras.toFixed(1)} hrs`;
   });
 
   readonly tasaCumplimientoFormateada = computed(() => {
     const k = this.kpis();
-    if (!k || k.tasaCumplimiento === null || k.tasaCumplimiento === undefined) return '0.0%';
+    if (!k || k.tasaCumplimiento === null || k.tasaCumplimiento === undefined) return 'Sin datos';
     return `${k.tasaCumplimiento.toFixed(1)}%`;
   });
 

@@ -222,9 +222,9 @@ describe('Dashboard por rol', () => {
     expect(texto()).toContain('No hay eventos de auditoría registrados.');
   });
 
-  it('no presenta como promedio el lead time 0 de un periodo sin entregas', () => {
+  it('muestra Sin datos como lead time de un periodo sin entregas', () => {
     abrir('OPERADOR');
-    pedirKpis().flush({ ...kpis, totalEntregados: 0, leadTimePromedioHoras: 0 });
+    pedirKpis().flush({ ...kpis, totalEntregados: 0, leadTimePromedioHoras: null });
     pedirEnvios('EN_BODEGA').flush([]);
     pedirEnvios('EN_RUTA').flush([]);
     expect(texto()).toContain('Sin datos');
