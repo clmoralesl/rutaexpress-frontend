@@ -20,6 +20,10 @@ export class App implements OnInit {
       return;
     }
 
+    const sesionCerrada =
+      sessionStorage.getItem('rutaexpress_sesion_cerrada') === 'true';
+    sessionStorage.removeItem('rutaexpress_sesion_cerrada');
+
     const loginCompletado =
       sessionStorage.getItem('rutaexpress_login_completado');
 
@@ -34,6 +38,8 @@ export class App implements OnInit {
       } else {
         this.router.navigate(['/dashboard']);
       }
+    } else if (sesionCerrada) {
+      this.router.navigate(['/login'], { queryParams: { sesionCerrada: true } });
     }
   }
 }

@@ -15,11 +15,13 @@ describe('Login', () => {
   let inProgressSubject: BehaviorSubject<InteractionStatus>;
   let mockAutenticado: WritableSignal<boolean>;
   let paramRetorno: string | null = null;
+  let paramSesionCerrada: string | null = null;
 
   beforeEach(() => {
     inProgressSubject = new BehaviorSubject<InteractionStatus>(InteractionStatus.Startup);
     mockAutenticado = signal(false);
     paramRetorno = null;
+    paramSesionCerrada = null;
 
     mockRouter = {
       navigate: jasmine.createSpy('navigate'),
@@ -45,7 +47,8 @@ describe('Login', () => {
           useValue: {
             snapshot: {
               queryParamMap: {
-                get: (key: string) => key === 'returnUrl' ? paramRetorno : null
+                get: (key: string) =>
+                  key === 'returnUrl' ? paramRetorno : key === 'sesionCerrada' ? paramSesionCerrada : null
               }
             }
           }
@@ -90,6 +93,20 @@ describe('Login', () => {
 
     expect(mockAuthService.iniciarSesion).toHaveBeenCalledTimes(1);
     expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('tras cerrar sesion muestra el aviso y solo vuelve a Microsoft si el usuario lo pide', () => {
+    paramSesionCerrada = 'true';
+    fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    inProgressSubject.next(InteractionStatus.None);
+
+    expect(mockAuthService.iniciarSesion).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Tu sesión se cerró correctamente.');
+    expect(fixture.nativeElement.textContent).not.toContain('Redirigiendo');
+
+    fixture.nativeElement.querySelector('.btn-acceso').click();
+    expect(mockAuthService.iniciarSesion).toHaveBeenCalledTimes(1);
   });
 
   it('debe permitir iniciar sesión manualmente mediante el botón de acceso', () => {
