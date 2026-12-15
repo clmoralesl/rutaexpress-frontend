@@ -45,53 +45,49 @@ describe('RastreoService', () => {
     expect(resultado).toEqual(envioMock);
   });
 
-  it('consultarSeguimiento transforma un 404 en error de envio inexistente', () => {
-    const errores: ErrorSeguimiento[] = [];
+  for (const caso of [
+    {
+      nombre: '404',
+      status: 404,
+      statusText: 'Not Found',
+      tipo: 'NO_ENCONTRADO',
+      mensaje: 'No se encontró el envío.'
+    },
+    {
+      nombre: 'fallo de red',
+      status: 0,
+      statusText: '',
+      tipo: 'CONEXION',
+      mensaje: 'No fue posible conectar con el servidor de seguimiento.'
+    },
+    {
+      nombre: 'error 5xx',
+      status: 503,
+      statusText: 'Service Unavailable',
+      tipo: 'CONSULTA',
+      mensaje: 'Ocurrió un error al consultar el seguimiento.'
+    }
+  ]) {
+    it(`consultarSeguimiento transforma ${caso.nombre} en error amigable`, () => {
+      const errores: ErrorSeguimiento[] = [];
 
-    servicio.consultarSeguimiento('RTX-2026-AB12CD').subscribe({
-      error: (e: ErrorSeguimiento) => errores.push(e)
+      servicio.consultarSeguimiento('RTX-2026-AB12CD').subscribe({
+        error: (e: ErrorSeguimiento) => errores.push(e)
+      });
+
+      const req = http.expectOne((r) => r.url.endsWith('/api/publico/seguimiento/RTX-2026-AB12CD'));
+      if (caso.status === 0) {
+        req.error(new ProgressEvent('error'));
+      } else {
+        req.flush(null, { status: caso.status, statusText: caso.statusText });
+      }
+
+      expect(errores).toHaveSize(1);
+      expect(errores[0]).toEqual(jasmine.any(ErrorSeguimiento));
+      expect(errores[0].tipo).toBe(caso.tipo);
+      expect(errores[0].message).toBe(caso.mensaje);
     });
-
-    const req = http.expectOne((r) => r.url.endsWith('/api/publico/seguimiento/RTX-2026-AB12CD'));
-    req.flush(null, { status: 404, statusText: 'Not Found' });
-
-    expect(errores).toHaveSize(1);
-    expect(errores[0]).toEqual(jasmine.any(ErrorSeguimiento));
-    expect(errores[0].tipo).toBe('NO_ENCONTRADO');
-    expect(errores[0].message).toBe('No se encontró el envío.');
-  });
-
-  it('consultarSeguimiento transforma un fallo de red en error reintentable', () => {
-    const errores: ErrorSeguimiento[] = [];
-
-    servicio.consultarSeguimiento('RTX-2026-AB12CD').subscribe({
-      error: (e: ErrorSeguimiento) => errores.push(e)
-    });
-
-    const req = http.expectOne((r) => r.url.endsWith('/api/publico/seguimiento/RTX-2026-AB12CD'));
-    req.error(new ProgressEvent('error'));
-
-    expect(errores).toHaveSize(1);
-    expect(errores[0]).toEqual(jasmine.any(ErrorSeguimiento));
-    expect(errores[0].tipo).toBe('CONEXION');
-    expect(errores[0].message).toBe('No fue posible conectar con el servidor de seguimiento.');
-  });
-
-  it('consultarSeguimiento transforma un error 5xx en error de consulta', () => {
-    const errores: ErrorSeguimiento[] = [];
-
-    servicio.consultarSeguimiento('RTX-2026-AB12CD').subscribe({
-      error: (e: ErrorSeguimiento) => errores.push(e)
-    });
-
-    const req = http.expectOne((r) => r.url.endsWith('/api/publico/seguimiento/RTX-2026-AB12CD'));
-    req.flush(null, { status: 503, statusText: 'Service Unavailable' });
-
-    expect(errores).toHaveSize(1);
-    expect(errores[0]).toEqual(jasmine.any(ErrorSeguimiento));
-    expect(errores[0].tipo).toBe('CONSULTA');
-    expect(errores[0].message).toBe('Ocurrió un error al consultar el seguimiento.');
-  });
+  }
 
   for (const status of [404, 0, 503]) {
     it(`consultarSeguimientoReal propaga el error HTTP ${status}`, () => {
