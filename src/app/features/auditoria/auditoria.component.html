@@ -16,17 +16,17 @@
     </div>
 
     <div class="acciones-encabezado">
-      <div class="origen-datos-badge" [class.es-oracle]="origenDatos() === 'ORACLE_DB'">
+      <div class="origen-datos-badge" [class.es-oracle]="estadoDatos().enLinea">
         <span class="punto-estado"></span>
         <span class="texto-origen">
-          {{ origenDatos() === 'ORACLE_DB' ? 'Oracle Cloud ATP (En Linea)' : 'Modo Contingencia Local' }}
+          {{ estadoDatos().texto }}
         </span>
       </div>
 
       <button
         type="button"
         class="btn btn-secundario"
-        (click)="modoVista() === 'GLOBAL' ? cargarEventos(paginaActual()) : (envioSeleccionadoId() && inspeccionarEnvio(envioSeleccionadoId()!))"
+        (click)="modoVista() === 'GLOBAL' ? cargarEventos(paginaActual()) : reintentarConsultaEnvio()"
         title="Actualizar datos desde el servidor">
         <svg class="icono-btn" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
@@ -36,7 +36,8 @@
     </div>
   </header>
 
-  <!-- Tarjetas KPI de Auditoria -->
+  <!-- Tarjetas KPI de Auditoria (solo con respuesta del servidor) -->
+  @if (puedeVerFlujoGlobal() && !cargando() && !errorCarga()) {
   <section class="grid-resumen" aria-label="Metricas globales de auditoria">
     <article class="tarjeta-kpi">
       <div class="icono-kpi icono-eventos">
@@ -101,6 +102,7 @@
       </div>
     </article>
   </section>
+  }
 
   <!-- Barra de Busqueda Rapida y Selector de Vista -->
   <section class="barra-busqueda-envio" aria-label="Busqueda de envio especifico">
@@ -118,7 +120,7 @@
         type="button"
         class="btn-modo"
         [class.activo]="modoVista() === 'ENVIO'"
-        (click)="inspeccionarEnvio(envioSeleccionadoId() || 4)">
+        (click)="abrirInspeccionForense()">
         Inspeccion Forense por Envio
       </button>
     </div>
@@ -223,8 +225,19 @@
         </div>
       }
 
+      <!-- Estado de Error -->
+      @if (errorCarga(); as error) {
+        <app-empty-state
+          [title]="error.titulo"
+          [message]="error.mensaje"
+          [error]="true"
+          [reintentable]="true"
+          (reintentar)="cargarEventos(paginaActual())"
+        />
+      }
+
       <!-- Estado Vacio -->
-      @if (!cargando() && eventos().length === 0) {
+      @if (!cargando() && !errorCarga() && eventos().length === 0) {
         <app-empty-state
           title="Sin eventos de auditoria"
           message="No se encontraron registros de eventos para los filtros especificados."
@@ -492,8 +505,21 @@
         </div>
       }
 
-      <!-- Sin eventos para el envio -->
-      @if (!cargandoTimeline() && (!timelineEnvio() || timelineEnvio()!.timeline.length === 0)) {
+      @if (errorTimeline(); as error) {
+        <app-empty-state
+          [title]="error.titulo"
+          [message]="error.mensaje"
+          [error]="true"
+          [reintentable]="true"
+          (reintentar)="reintentarConsultaEnvio()"
+        />
+      } @else if (envioSeleccionadoId() === null) {
+        <app-empty-state
+          title="Selecciona un envío"
+          message="Ingresa un código de seguimiento o un ID de envío para consultar su historial."
+        />
+      } @else if (!cargandoTimeline() && (!timelineEnvio() || timelineEnvio()!.timeline.length === 0)) {
+        <!-- Sin eventos para el envio -->
         <app-empty-state
           title="Sin historial de eventos"
           message="No se encontraron eventos en la cadena inmutable para este envio."

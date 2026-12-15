@@ -1,8 +1,9 @@
 import { PERMISOS } from '../../core/auth/roles';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   KpisResumen,
@@ -12,8 +13,8 @@ import {
   TopServicio,
   VolumenHoraItem
 } from '../../core/services/reportes.service';
+import { ErrorVista, describirErrorConsulta } from '../../core/utils/errores-http.util';
 import { EmptyStateComponent } from '../../shared/feedback/empty-state.component';
-import { NotificationService } from '../../shared/feedback/notification.service';
 import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
 
 export interface SegmentoDona {
@@ -42,12 +43,13 @@ export interface PuntoGraficoVolumen {
     CommonModule,
     FormsModule,
     RouterModule,
-    SkeletonComponent
+    SkeletonComponent,
+    EmptyStateComponent
   ],
   templateUrl: './reportes.component.html',
   styleUrls: ['./reportes.component.scss']
 })
-export class ReportesComponent implements OnInit {
+export class ReportesComponent implements OnInit, OnDestroy {
 
   // Rango de tiempo seleccionado
   readonly rangoSeleccionado = signal<RangoTemporal>('ultimas24h');
@@ -57,7 +59,30 @@ export class ReportesComponent implements OnInit {
   readonly topServicios = signal<TopServicio[]>([]);
   readonly rendimientoCouriers = signal<RendimientoCourier[]>([]);
   readonly cargando = signal<boolean>(true);
-  readonly origenDatos = signal<'MOTOR_ANALITICO' | 'CONTINGENCIA'>('CONTINGENCIA');
+  readonly cargandoTop = signal<boolean>(false);
+  readonly cargandoRendimiento = signal<boolean>(false);
+
+  // Error independiente por bloque: un fallo parcial no oculta los datos reales del resto
+  readonly errorKpis = signal<ErrorVista | null>(null);
+  readonly errorTop = signal<ErrorVista | null>(null);
+  readonly errorRendimiento = signal<ErrorVista | null>(null);
+
+  // Una respuesta 2xx sin envios es un periodo vacio valido
+  readonly hayKpis = computed(() => !!this.kpis()?.totalEnvios);
+
+  // La insignia solo afirma "En Linea" cuando todas las consultas terminaron con respuesta del servidor
+  readonly estadoDatos = computed<{ texto: string; enLinea: boolean }>(() => {
+    if (this.cargando() || this.cargandoTop() || this.cargandoRendimiento()) {
+      return { texto: 'Consultando servidor...', enLinea: false };
+    }
+    if (this.errorKpis()) return { texto: 'Datos no disponibles', enLinea: false };
+    if (this.errorTop() || this.errorRendimiento()) return { texto: 'Datos incompletos', enLinea: false };
+    return { texto: 'Motor Analitico Kafka (En Linea)', enLinea: true };
+  });
+
+  private consultaKpis?: Subscription;
+  private consultaTop?: Subscription;
+  private consultaRendimiento?: Subscription;
 
   // Control interactivo de segmentos
   readonly estadoSeleccionado = signal<string | null>(null);
@@ -84,14 +109,6 @@ export class ReportesComponent implements OnInit {
     const k = this.kpis();
     if (!k || k.tasaCumplimiento === null || k.tasaCumplimiento === undefined) return '0.0%';
     return `${k.tasaCumplimiento.toFixed(1)}%`;
-  });
-
-  readonly facturacionEstimadaFormateada = computed(() => {
-    const k = this.kpis();
-    if (!k) return '$0';
-    // Estimacion de tarifa promedio de $4.850 por envio entregado
-    const totalEstimado = k.totalEntregados * 4850;
-    return `$${totalEstimado.toLocaleString('es-CL')}`;
   });
 
   // Calculo de segmentos para el Grafico 2 (Dona de Distribucion de Estados)
@@ -261,8 +278,7 @@ export class ReportesComponent implements OnInit {
 
   constructor(
     private readonly reportesService: ReportesService,
-    readonly authService: AuthService,
-    private readonly notificationService: NotificationService
+    readonly authService: AuthService
   ) {}
 
   puedeVerTopServicios(): boolean {
@@ -277,61 +293,79 @@ export class ReportesComponent implements OnInit {
     this.cargarReportes(this.rangoSeleccionado());
   }
 
+  ngOnDestroy(): void {
+    this.consultaKpis?.unsubscribe();
+    this.consultaTop?.unsubscribe();
+    this.consultaRendimiento?.unsubscribe();
+  }
+
   /**
-   * Carga los datos analiticos sincronizados segun el rango temporal seleccionado.
+   * Carga los datos analiticos segun el rango temporal seleccionado.
    */
   cargarReportes(rango: RangoTemporal): void {
-    this.cargando.set(true);
     this.rangoSeleccionado.set(rango);
+    this.cargarKpis();
+    this.cargarTopServicios();
+    this.cargarRendimiento();
+  }
 
-    this.reportesService.obtenerKpis(rango).subscribe({
+  // Cada carga cancela la anterior para que una respuesta tardia no se muestre bajo otro rango
+  cargarKpis(): void {
+    this.consultaKpis?.unsubscribe();
+    this.cargando.set(true);
+    this.errorKpis.set(null);
+    this.kpis.set(null);
+    this.estadoSeleccionado.set(null);
+    this.puntoSeleccionadoVolumen.set(null);
+
+    this.consultaKpis = this.reportesService.obtenerKpis(this.rangoSeleccionado()).subscribe({
       next: kpis => {
         this.kpis.set(kpis);
-        this.origenDatos.set(this.reportesService.origenDatos);
         this.cargando.set(false);
       },
-      error: err => {
-        if (err?.status === 401 || err?.status === 403) {
-          this.kpis.set(null);
-          this.estadoSeleccionado.set(null);
-          this.puntoSeleccionadoVolumen.set(null);
-          this.cargando.set(false);
-          return;
-        }
-        this.kpis.set(this.reportesService.obtenerKpisContingencia(rango));
-        this.origenDatos.set('CONTINGENCIA');
+      error: (err: unknown) => {
+        this.errorKpis.set(describirErrorConsulta(err));
         this.cargando.set(false);
       }
     });
+  }
 
+  cargarTopServicios(): void {
+    this.consultaTop?.unsubscribe();
     this.topServicios.set([]);
-    if (this.puedeVerTopServicios()) {
-      this.reportesService.obtenerTopServicios(rango).subscribe({
-        next: top => this.topServicios.set(top),
-        error: err => {
-          if (err?.status === 401 || err?.status === 403) {
-            this.topServicios.set([]);
-            return;
-          }
-          this.topServicios.set(this.reportesService.obtenerTopServiciosContingencia());
-        }
-      });
+    this.errorTop.set(null);
+    if (!this.puedeVerTopServicios()) return;
 
-    }
+    this.cargandoTop.set(true);
+    this.consultaTop = this.reportesService.obtenerTopServicios(this.rangoSeleccionado()).subscribe({
+      next: top => {
+        this.topServicios.set(top ?? []);
+        this.cargandoTop.set(false);
+      },
+      error: (err: unknown) => {
+        this.errorTop.set(describirErrorConsulta(err));
+        this.cargandoTop.set(false);
+      }
+    });
+  }
 
+  cargarRendimiento(): void {
+    this.consultaRendimiento?.unsubscribe();
     this.rendimientoCouriers.set([]);
-    if (this.puedeVerRendimiento()) {
-      this.reportesService.obtenerRendimientoCouriers().subscribe({
-        next: couriers => this.rendimientoCouriers.set(couriers),
-        error: err => {
-          if (err?.status === 401 || err?.status === 403) {
-            this.rendimientoCouriers.set([]);
-            return;
-          }
-          this.rendimientoCouriers.set(this.reportesService.obtenerRendimientoCouriersContingencia());
-        }
-      });
-    }
+    this.errorRendimiento.set(null);
+    if (!this.puedeVerRendimiento()) return;
+
+    this.cargandoRendimiento.set(true);
+    this.consultaRendimiento = this.reportesService.obtenerRendimientoCouriers().subscribe({
+      next: couriers => {
+        this.rendimientoCouriers.set(couriers ?? []);
+        this.cargandoRendimiento.set(false);
+      },
+      error: (err: unknown) => {
+        this.errorRendimiento.set(describirErrorConsulta(err));
+        this.cargandoRendimiento.set(false);
+      }
+    });
   }
 
   /**

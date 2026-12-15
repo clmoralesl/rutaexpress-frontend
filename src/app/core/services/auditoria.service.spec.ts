@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Observable } from 'rxjs';
 import {
   AuditoriaService,
   EventoAuditoria,
@@ -76,35 +77,6 @@ describe('AuditoriaService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('debe retornar lista de contingencia con los eventos por defecto', () => {
-    const contingencia = service.obtenerEventosContingencia();
-    expect(contingencia.length).toBeGreaterThan(0);
-    expect(contingencia[0].codigoSeguimiento).toBeDefined();
-    expect(contingencia[0].eventoId).toBeDefined();
-  });
-
-  it('debe construir timeline de contingencia ordenado cronologicamente para un envio existente', () => {
-    const timeline = service.obtenerTimelineContingencia(4);
-    expect(timeline.envioId).toBe(4);
-    expect(timeline.codigoSeguimiento).toBe('RE-LIVE-001');
-    expect(timeline.timeline.length).toBeGreaterThan(0);
-
-    // Verificar orden cronologico ascendente
-    for (let i = 0; i < timeline.timeline.length - 1; i++) {
-      const fechaActual = new Date(timeline.timeline[i].fechaEvento).getTime();
-      const fechaSiguiente = new Date(timeline.timeline[i + 1].fechaEvento).getTime();
-      expect(fechaActual).toBeLessThanOrEqual(fechaSiguiente);
-    }
-  });
-
-  it('debe construir timeline de contingencia vacio si el envio no existe en contingencia', () => {
-    const timeline = service.obtenerTimelineContingencia(99999);
-    expect(timeline.envioId).toBe(99999);
-    expect(timeline.codigoSeguimiento).toBe('RTX-ENV-99999');
-    expect(timeline.totalEventos).toBe(0);
-    expect(timeline.timeline.length).toBe(0);
-  });
-
   it('debe listar eventos exitosamente desde la API REST', () => {
     service.listarEventos().subscribe(res => {
       expect(res.content.length).toBe(1);
@@ -155,52 +127,54 @@ describe('AuditoriaService', () => {
     req.flush(mockPagina);
   });
 
-  it('no debe ocultar errores 401 o 403 con datos de contingencia en listarEventos', () => {
-    service.listarEventos().subscribe({
-      next: () => fail('No debe retornar contingencia ante error 401'),
-      error: (err) => {
-        expect(err.status).toBe(401);
-      }
-    });
+  it('completa la hora cuando el filtro trae solo la fecha, incluyendo el dia final', () => {
+    service.listarEventos({ fechaDesde: '2026-10-18', fechaHasta: '2026-10-19' }).subscribe();
 
-    const req = httpMock.expectOne(`${baseUrl}/eventos`);
-    req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+    const req = httpMock.expectOne(r => r.url === `${baseUrl}/eventos`);
+    expect(req.request.params.get('fechaDesde')).toBe('2026-10-18T00:00:00');
+    expect(req.request.params.get('fechaHasta')).toBe('2026-10-19T23:59:59.999');
+    req.flush(mockPagina);
   });
 
-  it('debe retornar datos de contingencia filtrados si la API REST falla con error HTTP 500', () => {
-    const filtros: FiltrosConsultaAuditoria = {
-      estadoNuevo: 'ENTREGADO'
-    };
+  it('debe entregar una pagina vacia valida sin sustituirla', () => {
+    const paginaVacia: PaginaAuditoria = { content: [], totalElements: 0, totalPages: 0, size: 20, number: 0 };
+    let recibido: PaginaAuditoria | undefined;
+    service.listarEventos({ estadoNuevo: 'ENTREGADO' }).subscribe(res => (recibido = res));
+    httpMock.expectOne(r => r.url === `${baseUrl}/eventos`).flush(paginaVacia);
+    expect(recibido).toEqual(paginaVacia);
+  });
 
-    service.listarEventos(filtros).subscribe(res => {
-      expect(res).toBeTruthy();
-      expect(res.content.length).toBeGreaterThan(0);
-      res.content.forEach(e => {
-        expect(e.estadoNuevo).toBe('ENTREGADO');
+  it('debe entregar un timeline vacio valido sin sustituirlo', () => {
+    const vacio: TimelineEnvio = { envioId: 4, codigoSeguimiento: 'RE-LIVE-001', totalEventos: 0, timeline: [] };
+    let recibido: TimelineEnvio | undefined;
+    service.obtenerTimelinePorEnvio(4).subscribe(res => (recibido = res));
+    httpMock.expectOne(`${baseUrl}/envios/4`).flush(vacio);
+    expect(recibido).toEqual(vacio);
+  });
+
+  const consultas: { nombre: string; url: string; ejecutar: () => Observable<unknown> }[] = [
+    { nombre: 'listarEventos', url: `${baseUrl}/eventos`, ejecutar: () => service.listarEventos() },
+    { nombre: 'obtenerTimelinePorEnvio', url: `${baseUrl}/envios/4`, ejecutar: () => service.obtenerTimelinePorEnvio(4) },
+    { nombre: 'obtenerTimelinePorEnvioYCodigo', url: `${baseUrl}/envios/4`, ejecutar: () => service.obtenerTimelinePorEnvioYCodigo(4, 'RE-1') },
+    { nombre: 'buscarEnvioIdPorCodigo', url: `${baseUrl}/eventos`, ejecutar: () => service.buscarEnvioIdPorCodigo('RE-1') }
+  ];
+
+  for (const consulta of consultas) {
+    for (const status of [0, 401, 403, 500, 503]) {
+      it(`${consulta.nombre} propaga el error ${status} sin emitir datos`, () => {
+        const exito = jasmine.createSpy('exito');
+        let error: HttpErrorResponse | undefined;
+        consulta.ejecutar().subscribe({ next: exito, error: err => (error = err) });
+
+        const req = httpMock.expectOne(r => r.url === consulta.url);
+        if (status === 0) req.error(new ProgressEvent('error'));
+        else req.flush('fallo', { status, statusText: 'Error' });
+
+        expect(exito).not.toHaveBeenCalled();
+        expect(error?.status).toBe(status);
       });
-    });
-
-    const req = httpMock.expectOne(request => request.url === `${baseUrl}/eventos`);
-    req.flush('Error interno del servidor', { status: 500, statusText: 'Internal Server Error' });
-  });
-
-  it('debe retornar contingencia si la API retorna contenido vacio', () => {
-    const paginaVacia: PaginaAuditoria = {
-      content: [],
-      totalElements: 0,
-      totalPages: 0,
-      size: 20,
-      number: 0
-    };
-
-    service.listarEventos().subscribe(res => {
-      expect(res).toBeTruthy();
-      expect(res.content.length).toBeGreaterThan(0);
-    });
-
-    const req = httpMock.expectOne(`${baseUrl}/eventos`);
-    req.flush(paginaVacia);
-  });
+    }
+  }
 
   it('debe obtener timeline por envio desde la API REST', () => {
     service.obtenerTimelinePorEnvio(4).subscribe(res => {
@@ -213,17 +187,6 @@ describe('AuditoriaService', () => {
     const req = httpMock.expectOne(`${baseUrl}/envios/4`);
     expect(req.request.method).toBe('GET');
     req.flush(mockTimeline);
-  });
-
-  it('debe retornar timeline de contingencia si la API REST de timeline falla con 500 o 503', () => {
-    service.obtenerTimelinePorEnvio(4).subscribe(res => {
-      expect(res).toBeTruthy();
-      expect(res.envioId).toBe(4);
-      expect(res.timeline.length).toBeGreaterThan(0);
-    });
-
-    const req = httpMock.expectOne(`${baseUrl}/envios/4`);
-    req.flush('Error interno', { status: 500, statusText: 'Internal Server Error' });
   });
 
   it('buscarEnvioIdPorCodigo envia codigoSeguimiento y size=1 a /eventos y devuelve el envioId', () => {
@@ -244,7 +207,7 @@ describe('AuditoriaService', () => {
     });
   });
 
-  it('buscarEnvioIdPorCodigo devuelve null con pagina vacia sin contingencia', () => {
+  it('buscarEnvioIdPorCodigo devuelve null con pagina vacia', () => {
     service.buscarEnvioIdPorCodigo('INEXISTENTE').subscribe(envioId => {
       expect(envioId).toBeNull();
     });

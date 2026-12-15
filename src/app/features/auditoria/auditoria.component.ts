@@ -1,9 +1,10 @@
 import { PERMISOS } from '../../core/auth/roles';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
+import { Observable, Subscription } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   AuditoriaService,
@@ -11,11 +12,30 @@ import {
   FiltrosConsultaAuditoria,
   TimelineEnvio
 } from '../../core/services/auditoria.service';
+import { ErrorVista, describirErrorConsulta } from '../../core/utils/errores-http.util';
 import { EmptyStateComponent } from '../../shared/feedback/empty-state.component';
 import { NotificationService } from '../../shared/feedback/notification.service';
 import { SkeletonComponent } from '../../shared/feedback/skeleton.component';
 import { LineaTiempoEnvioComponent } from '../../shared/components/linea-tiempo-envio/linea-tiempo-envio.component';
 import { hitosDesdeAuditoria } from '../../shared/components/linea-tiempo-envio/hitos-linea-tiempo';
+
+/**
+ * El servicio de auditoria responde 404 con 'mensaje' cuando el envio no tiene historial.
+ * Un 404 sin ese cuerpo proviene de la infraestructura (gateway o ruta) y es un fallo.
+ */
+function esEnvioSinHistorial(err: unknown): boolean {
+  return err instanceof HttpErrorResponse && err.status === 404 && typeof err.error?.mensaje === 'string';
+}
+
+function describirErrorTimeline(err: unknown): ErrorVista {
+  if (err instanceof HttpErrorResponse && err.status === 409) {
+    return {
+      titulo: 'Historial ambiguo',
+      mensaje: 'Este ID está asociado a más de un código de seguimiento. Consulta el envío por su código.'
+    };
+  }
+  return describirErrorConsulta(err);
+}
 
 @Component({
   selector: 'app-auditoria',
@@ -32,7 +52,7 @@ import { hitosDesdeAuditoria } from '../../shared/components/linea-tiempo-envio/
   templateUrl: './auditoria.component.html',
   styleUrls: ['./auditoria.component.scss']
 })
-export class AuditoriaComponent implements OnInit {
+export class AuditoriaComponent implements OnInit, OnDestroy {
 
   private static readonly PATRON_CODIGO = /^[A-Za-z0-9-]{1,50}$/;
 
@@ -43,7 +63,7 @@ export class AuditoriaComponent implements OnInit {
   readonly eventos = signal<EventoAuditoria[]>([]);
   readonly hitosGlobales = computed(() => hitosDesdeAuditoria(this.eventos()));
   readonly cargando = signal<boolean>(true);
-  readonly origenDatos = signal<'ORACLE_DB' | 'CONTINGENCIA'>('CONTINGENCIA');
+  readonly errorCarga = signal<ErrorVista | null>(null);
 
   // Paginacion
   readonly paginaActual = signal<number>(0);
@@ -63,6 +83,27 @@ export class AuditoriaComponent implements OnInit {
   readonly hitosForense = computed(() => hitosDesdeAuditoria(this.timelineEnvio()?.timeline));
   readonly envioSeleccionadoId = signal<number | null>(null);
   readonly cargandoTimeline = signal<boolean>(false);
+  readonly errorTimeline = signal<ErrorVista | null>(null);
+
+  // La insignia solo afirma "En Linea" tras una respuesta del servidor en la vista activa
+  readonly estadoDatos = computed<{ texto: string; enLinea: boolean }>(() => {
+    const global = this.modoVista() === 'GLOBAL';
+    if (!global && this.envioSeleccionadoId() === null && !this.errorTimeline()) {
+      return { texto: 'Sin consulta activa', enLinea: false };
+    }
+    if (global ? this.cargando() : this.cargandoTimeline()) {
+      return { texto: 'Consultando servidor...', enLinea: false };
+    }
+    if (global ? this.errorCarga() : this.errorTimeline()) {
+      return { texto: 'Datos no disponibles', enLinea: false };
+    }
+    return { texto: 'Oracle Cloud ATP (En Linea)', enLinea: true };
+  });
+
+  private consultaEventos?: Subscription;
+  private consultaTimeline?: Subscription;
+  private busquedaCodigo?: Subscription;
+  private repetirConsultaEnvio: (() => void) | null = null;
 
   // Control de expansion de detalles tecnicos y visor JSON
   readonly detallesExpandidos = signal<Set<number>>(new Set());
@@ -117,6 +158,11 @@ export class AuditoriaComponent implements OnInit {
     });
   }
 
+  ngOnDestroy(): void {
+    this.consultaEventos?.unsubscribe();
+    this.cancelarConsultaEnvio();
+  }
+
   /**
    * Carga la lista paginada de eventos aplicando los filtros actuales.
    */
@@ -126,7 +172,9 @@ export class AuditoriaComponent implements OnInit {
       this.cargando.set(false);
       return;
     }
+    this.consultaEventos?.unsubscribe();
     this.cargando.set(true);
+    this.errorCarga.set(null);
     this.paginaActual.set(pagina);
 
     const filtros: FiltrosConsultaAuditoria = {
@@ -138,29 +186,19 @@ export class AuditoriaComponent implements OnInit {
       size: this.tamanoPagina()
     };
 
-    this.auditoriaService.listarEventos(filtros).subscribe({
+    this.consultaEventos = this.auditoriaService.listarEventos(filtros).subscribe({
       next: respuesta => {
-        this.eventos.set(respuesta.content);
-        this.totalElementos.set(respuesta.totalElements);
-        this.totalPaginas.set(respuesta.totalPages);
-        this.origenDatos.set(this.auditoriaService.origenDatos);
+        this.eventos.set(respuesta?.content ?? []);
+        this.totalElementos.set(respuesta?.totalElements ?? 0);
+        this.totalPaginas.set(respuesta?.totalPages ?? 0);
         this.cargando.set(false);
       },
-      error: (err: HttpErrorResponse) => {
-        if (err?.status === 401 || err?.status === 403) {
-          this.eventos.set([]);
-          this.totalElementos.set(0);
-          this.totalPaginas.set(0);
-          this.cargando.set(false);
-          return;
-        }
-        const fallback = this.auditoriaService.obtenerEventosContingencia();
-        this.eventos.set(fallback);
-        this.totalElementos.set(fallback.length);
-        this.totalPaginas.set(1);
-        this.origenDatos.set('CONTINGENCIA');
+      error: (err: unknown) => {
+        this.eventos.set([]);
+        this.totalElementos.set(0);
+        this.totalPaginas.set(0);
+        this.errorCarga.set(describirErrorConsulta(err));
         this.cargando.set(false);
-        this.notificationService.warning('Operando con dataset de contingencia local.');
       }
     });
   }
@@ -178,31 +216,51 @@ export class AuditoriaComponent implements OnInit {
   }
 
   /**
+   * Abre la vista forense. Sin un envio seleccionado espera a que el usuario indique cual consultar.
+   */
+  abrirInspeccionForense(): void {
+    this.modoVista.set('ENVIO');
+  }
+
+  /**
    * Cambia a la inspeccion forense de un envio particular.
    */
   inspeccionarEnvio(envioId: number): void {
+    this.repetirConsultaEnvio = () => this.inspeccionarEnvio(envioId);
+    this.consultarTimeline(envioId, this.auditoriaService.obtenerTimelinePorEnvio(envioId));
+  }
+
+  private consultarTimeline(envioId: number, consulta: Observable<TimelineEnvio>): void {
+    this.cancelarConsultaEnvio();
     this.modoVista.set('ENVIO');
     this.envioSeleccionadoId.set(envioId);
+    this.timelineEnvio.set(null);
+    this.errorTimeline.set(null);
     this.cargandoTimeline.set(true);
 
-    this.auditoriaService.obtenerTimelinePorEnvio(envioId).subscribe({
+    this.consultaTimeline = consulta.subscribe({
       next: timeline => {
         this.timelineEnvio.set(timeline);
-        this.origenDatos.set(this.auditoriaService.origenDatos);
         this.cargandoTimeline.set(false);
       },
-      error: (err: HttpErrorResponse) => {
-        if (err?.status === 401 || err?.status === 403) {
-          this.timelineEnvio.set(null);
-          this.cargandoTimeline.set(false);
-          return;
-        }
-        const fallback = this.auditoriaService.obtenerTimelineContingencia(envioId);
-        this.timelineEnvio.set(fallback);
-        this.origenDatos.set('CONTINGENCIA');
+      error: (err: unknown) => {
+        if (!esEnvioSinHistorial(err)) this.errorTimeline.set(describirErrorTimeline(err));
         this.cargandoTimeline.set(false);
       }
     });
+  }
+
+  /**
+   * Repite la ultima consulta de la vista forense con los mismos datos (ID, par ID/codigo o codigo).
+   */
+  reintentarConsultaEnvio(): void {
+    this.repetirConsultaEnvio?.();
+  }
+
+  private cancelarConsultaEnvio(): void {
+    this.consultaTimeline?.unsubscribe();
+    this.busquedaCodigo?.unsubscribe();
+    this.cargandoTimeline.set(false);
   }
 
   /**
@@ -213,7 +271,10 @@ export class AuditoriaComponent implements OnInit {
       this.notificationService.warning('No tienes permisos para acceder a la auditoria global.');
       return;
     }
+    this.cancelarConsultaEnvio();
+    this.repetirConsultaEnvio = null;
     this.modoVista.set('GLOBAL');
+    this.errorTimeline.set(null);
     this.timelineEnvio.set(null);
     this.envioSeleccionadoId.set(null);
     if (this.eventos().length === 0) {
@@ -225,36 +286,18 @@ export class AuditoriaComponent implements OnInit {
    * Cambia a la inspeccion forense de un envio identificandolo por el par (envioId, codigoSeguimiento).
    */
   inspeccionarEnvioPorCodigo(envioId: number, codigoSeguimiento: string): void {
-    this.modoVista.set('ENVIO');
-    this.envioSeleccionadoId.set(envioId);
-    this.cargandoTimeline.set(true);
-    this.auditoriaService.obtenerTimelinePorEnvioYCodigo(envioId, codigoSeguimiento).subscribe({
-      next: timeline => {
-        this.timelineEnvio.set(timeline);
-        this.origenDatos.set(this.auditoriaService.origenDatos);
-        this.cargandoTimeline.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.timelineEnvio.set(null);
-        this.cargandoTimeline.set(false);
-        if (err.status === 404) {
-          this.notificationService.info(`No existe historial para el codigo ${codigoSeguimiento}.`);
-        } else {
-          this.notificationService.warning('No fue posible consultar el historial del envio.');
-        }
-      }
-    });
+    this.repetirConsultaEnvio = () => this.inspeccionarEnvioPorCodigo(envioId, codigoSeguimiento);
+    this.consultarTimeline(
+      envioId,
+      this.auditoriaService.obtenerTimelinePorEnvioYCodigo(envioId, codigoSeguimiento)
+    );
   }
 
   /**
-   * Permite ver la trazabilidad forense de un evento especifico usando el par si esta en Oracle.
+   * Permite ver la trazabilidad forense de un evento usando el par (envioId, codigoSeguimiento).
    */
   verTrazabilidad(evento: EventoAuditoria): void {
-    if (this.origenDatos() === 'ORACLE_DB') {
-      this.inspeccionarEnvioPorCodigo(evento.envioId, evento.codigoSeguimiento);
-    } else {
-      this.inspeccionarEnvio(evento.envioId);
-    }
+    this.inspeccionarEnvioPorCodigo(evento.envioId, evento.codigoSeguimiento);
   }
 
   /**
@@ -276,47 +319,35 @@ export class AuditoriaComponent implements OnInit {
       return;
     }
 
-    this.auditoriaService.buscarEnvioIdPorCodigo(valor).subscribe({
+    this.buscarEnvioPorCodigo(valor);
+  }
+
+  private buscarEnvioPorCodigo(codigo: string): void {
+    this.busquedaCodigo?.unsubscribe();
+    this.busquedaCodigo = this.auditoriaService.buscarEnvioIdPorCodigo(codigo).subscribe({
       next: envioId => {
         if (envioId === null) {
-          this.notificationService.info(`No se encontro ningun envio con el codigo o ID: ${valor}`);
+          this.notificationService.info(`No se encontro ningun envio con el codigo o ID: ${codigo}`);
           return;
         }
-        this.inspeccionarEnvioPorCodigo(envioId, valor);
+        this.inspeccionarEnvioPorCodigo(envioId, codigo);
       },
-      error: (err: HttpErrorResponse) => {
-        if (err.status === 0 || err.status >= 500) {
-          this.buscarCodigoEnDatosLocales(valor);
-        } else if (err.status === 401 || err.status === 403) {
-          this.notificationService.warning('Su rol no permite buscar por codigo de seguimiento. Use el ID del envio.');
-        } else {
-          this.notificationService.info(`No se encontro ningun envio con el codigo o ID: ${valor}`);
-        }
-      }
+      error: (err: unknown) => this.mostrarErrorBusqueda(err, codigo)
     });
   }
 
-  /**
-   * Busqueda local previa (eventos cargados y contingencia), trasladada sin cambios de logica.
-   */
-  private buscarCodigoEnDatosLocales(valor: string): void {
-    const eventoEncontrado = this.eventos().find(
-      e => e.codigoSeguimiento.toLowerCase() === valor.toLowerCase()
-    );
+  private mostrarErrorBusqueda(err: unknown, codigo: string): void {
+    this.cancelarConsultaEnvio();
+    this.repetirConsultaEnvio = () => this.buscarEnvioPorCodigo(codigo);
+    this.modoVista.set('ENVIO');
+    this.envioSeleccionadoId.set(null);
+    this.timelineEnvio.set(null);
 
-    if (eventoEncontrado) {
-      this.inspeccionarEnvio(eventoEncontrado.envioId);
-    } else {
-      const contingencia = this.auditoriaService.obtenerEventosContingencia();
-      const match = contingencia.find(
-        e => e.codigoSeguimiento.toLowerCase() === valor.toLowerCase()
-      );
-      if (match) {
-        this.inspeccionarEnvio(match.envioId);
-      } else {
-        this.notificationService.info(`No se encontro ningun envio con el codigo o ID: ${valor}`);
-      }
-    }
+    const error = describirErrorConsulta(err);
+    const sinPermiso = err instanceof HttpErrorResponse && err.status === 403;
+    this.errorTimeline.set(sinPermiso
+      ? { ...error, mensaje: 'Su rol no permite buscar por codigo de seguimiento. Use el ID del envio.' }
+      : error);
   }
 
   /**
