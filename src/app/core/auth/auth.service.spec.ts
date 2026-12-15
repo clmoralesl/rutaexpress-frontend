@@ -44,6 +44,7 @@ describe('AuthService', () => {
 
   afterEach(() => {
     if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('rutaexpress_sesion_cerrada');
       sessionStorage.removeItem('access_token');
       sessionStorage.removeItem('rutaexpress_url_retorno');
       sessionStorage.removeItem('rutaexpress_login_completado');
@@ -182,6 +183,34 @@ describe('AuthService', () => {
       expect(sessionStorage.getItem('rutaexpress_login_completado')).toBeNull();
       expect(sessionStorage.getItem('access_token')).toBeNull();
       expect(mockMsalService.logoutRedirect).toHaveBeenCalled();
+    });
+
+    it('entrega la cuenta activa a MSAL para que Microsoft no pida elegirla', () => {
+      const cuenta = { homeAccountId: 'cuenta-prueba', loginHint: 'indicio-prueba' };
+      mockMsalService.instance.getActiveAccount.and.returnValue(cuenta);
+
+      service.cerrarSesion();
+
+      expect(mockMsalService.logoutRedirect).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ account: cuenta, postLogoutRedirectUri: window.location.origin + '/' })
+      );
+    });
+
+    it('usa la primera cuenta registrada cuando no hay una activa', () => {
+      const cuenta = { homeAccountId: 'cuenta-registrada' };
+      mockMsalService.instance.getAllAccounts.and.returnValue([cuenta]);
+
+      service.cerrarSesion();
+
+      expect(mockMsalService.logoutRedirect).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ account: cuenta })
+      );
+    });
+
+    it('deja marcado el cierre para volver al login', () => {
+      service.cerrarSesion();
+
+      expect(sessionStorage.getItem('rutaexpress_sesion_cerrada')).toBe('true');
     });
   });
 });

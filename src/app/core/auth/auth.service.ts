@@ -113,16 +113,27 @@ export class AuthService {
     );
   }
 
+  /**
+   * Cierra la sesion en la aplicacion y en Microsoft. Se entrega la cuenta activa para que MSAL envie
+   * logout_hint y Microsoft no pida elegirla; requiere el claim opcional login_hint en Entra ID (issue #149).
+   */
   cerrarSesion(): void {
+    const cuenta =
+      this.msalService.instance.getActiveAccount() ??
+      this.msalService.instance.getAllAccounts()[0] ??
+      null;
+
     this.limpiarRoles();
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('rutaexpress_url_retorno');
       sessionStorage.removeItem('rutaexpress_login_completado');
       sessionStorage.removeItem('access_token');
       sessionStorage.removeItem('rutaexpress_ultimo_intento_401');
+      sessionStorage.setItem('rutaexpress_sesion_cerrada', 'true');
     }
 
     this.msalService.logoutRedirect({
+      account: cuenta,
       postLogoutRedirectUri: typeof window !== 'undefined' ? (window.location.origin + '/') : environment.azure.redirectUri
     }).subscribe();
   }

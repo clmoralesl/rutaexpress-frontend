@@ -40,6 +40,7 @@ describe('App', () => {
 
   afterEach(() => {
     if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('rutaexpress_sesion_cerrada');
       sessionStorage.removeItem('rutaexpress_login_completado');
       sessionStorage.removeItem('rutaexpress_url_retorno');
     }
@@ -82,6 +83,33 @@ describe('App', () => {
       fixture.detectChanges();
 
       expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    });
+  });
+
+  describe('Regreso tras cerrar sesion (issue #149)', () => {
+    it('abre el login con el aviso y consume la marca', () => {
+      sessionStorage.setItem('rutaexpress_sesion_cerrada', 'true');
+
+      TestBed.createComponent(App).detectChanges();
+
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/login'], { queryParams: { sesionCerrada: true } });
+      expect(sessionStorage.getItem('rutaexpress_sesion_cerrada')).toBeNull();
+    });
+
+    it('un inicio de sesion completado prevalece sobre una marca de cierre anterior', () => {
+      sessionStorage.setItem('rutaexpress_sesion_cerrada', 'true');
+      sessionStorage.setItem('rutaexpress_login_completado', 'true');
+
+      TestBed.createComponent(App).detectChanges();
+
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/dashboard']);
+      expect(sessionStorage.getItem('rutaexpress_sesion_cerrada')).toBeNull();
+    });
+
+    it('una visita normal a la portada no redirige', () => {
+      TestBed.createComponent(App).detectChanges();
+
+      expect(router.navigate).not.toHaveBeenCalled();
     });
   });
 

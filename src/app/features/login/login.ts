@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MsalBroadcastService } from '@azure/msal-angular';
 import { InteractionStatus } from '@azure/msal-browser';
@@ -11,6 +11,7 @@ import { SesionService } from '../../core/auth/sesion.service';
  * Componente de acceso al sistema RutaExpress.
  * En cumplimiento de la decision D4, opera como redireccion directa:
  * - Si el usuario ya posee sesion activa, navega al dashboard o a la URL solicitada.
+ * - Si acaba de cerrar sesion, muestra el aviso y espera a que el usuario decida volver a entrar (issue #149).
  * - Si no posee sesion, espera el fin de interacciones pendientes e inicia el flujo de autenticacion con Microsoft.
  */
 @Component({
@@ -26,6 +27,8 @@ export class Login implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly msalBroadcast = inject(MsalBroadcastService);
 
+  readonly sesionCerrada = signal(false);
+
   ngOnInit(): void {
     const returnUrl = validarUrlRetorno(this.route.snapshot.queryParamMap.get('returnUrl'));
     if (returnUrl && typeof window !== 'undefined') {
@@ -35,6 +38,12 @@ export class Login implements OnInit {
     if (this.sesion.autenticado()) {
       const destino = returnUrl && returnUrl !== '/login' ? returnUrl : '/dashboard';
       this.router.navigateByUrl(destino);
+      return;
+    }
+
+    // Redirigir de inmediato podria volver a iniciar la sesion que el usuario acaba de cerrar
+    if (this.route.snapshot.queryParamMap.get('sesionCerrada') === 'true') {
+      this.sesionCerrada.set(true);
       return;
     }
 
