@@ -346,7 +346,8 @@
       <!-- ===================================================================== -->
       <!-- GRAFICO 3: TOP DE SERVICIOS MAS SOLICITADOS (BARRAS HORIZONTALES) -->
       <!-- ===================================================================== -->
-      <section class="tarjeta-grafico" aria-label="Top de servicios mas solicitados">
+      @if (puedeVerTopServicios()) {
+<section class="tarjeta-grafico" aria-label="Top de servicios mas solicitados">
         <div class="cabecera-tarjeta-grafico">
           <div>
             <h2 class="titulo-grafico">Top Servicios Más Demandados</h2>
@@ -385,11 +386,13 @@
           </div>
         }
       </section>
+}
 
       <!-- ===================================================================== -->
       <!-- TABLA 4: RENDIMIENTO OPERACIONAL POR COURIER Y OPERADOR -->
       <!-- ===================================================================== -->
-      <section class="tarjeta-grafico span-2" aria-label="Rendimiento operacional de couriers y despachadores">
+      @if (puedeVerRendimiento()) {
+<section class="tarjeta-grafico span-2" aria-label="Rendimiento operacional de couriers y despachadores">
         <div class="cabecera-tarjeta-grafico">
           <div>
             <h2 class="titulo-grafico">Rendimiento Operacional por Operador</h2>
@@ -440,6 +443,7 @@
           </div>
         }
       </section>
+}
     </div>
   }
 </main>

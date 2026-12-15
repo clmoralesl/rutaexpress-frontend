@@ -1,3 +1,5 @@
+import { SesionService } from '../../core/auth/sesion.service';
+import { PERMISOS } from '../../core/auth/roles';
 
 import {
   Component,
@@ -24,6 +26,12 @@ import { AuthService } from '../../core/auth/auth.service';
 export class Landing implements OnInit, OnDestroy {
 
   private readonly router = inject(Router);
+  readonly permisos = PERMISOS;
+
+  puedeAcceder(roles: readonly string[]): boolean {
+    return this.sesion.autenticado() && this.sesion.tieneRol(...roles);
+  }
+  readonly sesion = inject(SesionService);
   private readonly authService = inject(AuthService);
   private readonly msalService = inject(MsalService);
   private readonly msalBroadcast = inject(MsalBroadcastService);

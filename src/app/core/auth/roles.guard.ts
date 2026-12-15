@@ -9,5 +9,5 @@ export const rolesGuard = (...roles: string[]): CanActivateFn => () => {
   if (sesion.tieneRol(...roles)) {
     return true;
   }
-  return router.parseUrl('/dashboard');
+  return router.parseUrl('/acceso-denegado');
 };

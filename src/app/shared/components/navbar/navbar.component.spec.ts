@@ -174,13 +174,13 @@ describe('NavbarComponent', () => {
       expect(etiquetas).not.toContain('Auditoría');
     });
 
-    it('debe mostrar únicamente Dashboard y Catálogo si el usuario autenticado no tiene roles asignados', () => {
+    it('debe mostrar únicamente Catálogo como enlace privado si el usuario autenticado no tiene roles asignados', () => {
       mockAutenticado.set(true);
       mockRoles.set([]);
       fixture.detectChanges();
 
       const etiquetas = component.enlacesVisibles().map((e) => e.etiqueta);
-      expect(etiquetas).toEqual(['Inicio', 'Cotizar', 'Rastreo', 'Dashboard', 'Catálogo']);
+      expect(etiquetas).toEqual(['Inicio', 'Cotizar', 'Rastreo', 'Catálogo']);
     });
   });
 

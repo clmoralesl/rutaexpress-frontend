@@ -105,13 +105,15 @@
   <!-- Barra de Busqueda Rapida y Selector de Vista -->
   <section class="barra-busqueda-envio" aria-label="Busqueda de envio especifico">
     <div class="selector-modo-vista">
-      <button
+      @if (puedeVerFlujoGlobal()) {
+<button
         type="button"
         class="btn-modo"
         [class.activo]="modoVista() === 'GLOBAL'"
         (click)="volverAlFlujoGlobal()">
         Flujo Global de Eventos
       </button>
+}
       <button
         type="button"
         class="btn-modo"
@@ -143,7 +145,7 @@
   <!-- ========================================================================= -->
   <!-- VISTA 1: FLUJO GLOBAL DE EVENTOS (PAGINADO) -->
   <!-- ========================================================================= -->
-  @if (modoVista() === 'GLOBAL') {
+  @if (modoVista() === 'GLOBAL' && puedeVerFlujoGlobal()) {
     <section class="seccion-flujo-global" aria-label="Flujo global de eventos">
 
       <!-- Panel de Filtros Avanzados -->
@@ -447,9 +449,11 @@
 
       <!-- Cabecera de Envio Forense -->
       <div class="cabecera-forense">
-        <button type="button" class="btn btn-secundario" (click)="volverAlFlujoGlobal()">
+        @if (puedeVerFlujoGlobal()) {
+<button type="button" class="btn btn-secundario" (click)="volverAlFlujoGlobal()">
           ← Volver al Flujo Global
         </button>
+}
 
         @if (timelineEnvio()) {
           <div class="resumen-envio-forense">

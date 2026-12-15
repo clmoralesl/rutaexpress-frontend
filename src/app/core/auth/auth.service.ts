@@ -1,3 +1,4 @@
+import { normalizarRol } from './roles';
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { MsalService } from '@azure/msal-angular';
@@ -77,7 +78,7 @@ export class AuthService {
       this.rolesApi = Array.isArray(claims.roles)
         ? claims.roles
             .filter((rol: unknown) => typeof rol === 'string')
-            .map((rol: string) => rol.replace(/^ROLE_/, ''))
+            .map(normalizarRol)
         : [];
 
       this.cuentaRoles = cuenta.homeAccountId;
@@ -108,7 +109,7 @@ export class AuthService {
     const rolesUsuario = this.obtenerRoles();
 
     return rolesPermitidos.some(
-      (rol) => rolesUsuario.includes(rol)
+      (rol) => rolesUsuario.some(actual => normalizarRol(actual) === normalizarRol(rol))
     );
   }
 

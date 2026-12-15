@@ -29,7 +29,7 @@ describe('rolesGuard', () => {
     expect(mockSesionService.tieneRol).toHaveBeenCalledWith('ADMIN', 'DESPACHADOR', 'OPERADOR');
   });
 
-  it('redirige a /dashboard si el usuario no cuenta con el rol requerido', () => {
+  it('redirige a /acceso-denegado si el usuario no cuenta con el rol requerido', () => {
     mockSesionService.tieneRol.and.returnValue(false);
     const mockUrlTree = {} as UrlTree;
     mockRouter.parseUrl.and.returnValue(mockUrlTree);
@@ -38,6 +38,6 @@ describe('rolesGuard', () => {
     const resultado = TestBed.runInInjectionContext(() => guard(null as any, null as any));
 
     expect(resultado).toBe(mockUrlTree);
-    expect(mockRouter.parseUrl).toHaveBeenCalledWith('/dashboard');
+    expect(mockRouter.parseUrl).toHaveBeenCalledWith('/acceso-denegado');
   });
 });

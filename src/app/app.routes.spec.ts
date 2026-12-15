@@ -16,7 +16,8 @@ describe('app.routes', () => {
     const r = ruta('envios');
     expect(r?.loadComponent).toBeDefined();
     expect(r?.component).toBeUndefined();
-    expect(r?.canActivate).toEqual([MsalGuard]);
+    expect(r?.canActivate?.length).toBe(2);
+    expect(r?.canActivate?.[0]).toBe(MsalGuard);
   });
 
   it('bodegaEsDiferidaConMsalGuardYRolesGuard', () => {
