@@ -110,6 +110,22 @@ describe('ReportesComponent', () => {
     expect(texto()).not.toContain('Facturacion');
   });
 
+  it('muestra Sin datos cuando no hay envios para calcular la tasa ni el lead time', () => {
+    component.kpis.set({ ...mockKpis, leadTimePromedioHoras: null, tasaCumplimiento: null });
+    fixture.detectChanges();
+
+    const valores = Array.from(fixture.nativeElement.querySelectorAll('.valor-kpi'), (e) =>
+      (e as HTMLElement).textContent?.trim()
+    );
+    expect(valores.slice(0, 2)).toEqual(['Sin datos', 'Sin datos']);
+  });
+
+  it('conserva la tasa 0 cuando hay cancelados y ninguna entrega', () => {
+    component.kpis.set({ ...mockKpis, tasaCumplimiento: 0 });
+
+    expect(component.tasaCumplimientoFormateada()).toBe('0.0%');
+  });
+
   it('debe calcular los segmentos de la dona de distribucion de estados', () => {
     const segmentos = component.segmentosDona();
     expect(segmentos.length).toBe(3); // CREADO (5), ACEPTADO (1), ENTREGADO (2)

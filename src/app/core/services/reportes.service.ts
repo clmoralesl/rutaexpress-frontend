@@ -11,8 +11,10 @@ export interface VolumenHoraItem {
 }
 
 export interface KpisResumen {
-  leadTimePromedioHoras: number;
-  tasaCumplimiento: number;
+  /** null cuando el periodo no tiene entregas. */
+  leadTimePromedioHoras: number | null;
+  /** null cuando el periodo no tiene envios cerrados (entregados o cancelados). */
+  tasaCumplimiento: number | null;
   totalEnvios: number;
   totalActivos: number;
   totalEntregados: number;

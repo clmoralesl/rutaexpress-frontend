@@ -116,8 +116,8 @@ export class PanelOperativoComponent {
   }
 
   formatearLeadTime(horas: number | null): string {
-    // El backend informa 0 cuando ningun envio del periodo ha sido entregado.
-    return horas ? `${this.formatoHoras.format(horas)} h` : 'Sin datos';
+    // El backend informa null cuando ningun envio del periodo ha sido entregado.
+    return horas === null ? 'Sin datos' : `${this.formatoHoras.format(horas)} h`;
   }
 
   parametrosDetalle(bloque: BloqueEnvios, envio: Envio): Params {
