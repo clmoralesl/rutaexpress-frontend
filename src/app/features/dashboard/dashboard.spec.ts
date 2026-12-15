@@ -1,6 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { SesionService } from '../../core/auth/sesion.service';
 
 import { Dashboard } from './dashboard';
 
@@ -11,7 +15,19 @@ describe('Dashboard', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Dashboard],
-      providers: [provideHttpClient(), provideHttpClientTesting()]
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: SesionService,
+          useValue: {
+            nombreUsuario: signal('Ana Soto'),
+            rolActivo: signal('CLIENTE'),
+            tieneRol: (...roles: string[]) => roles.includes('CLIENTE')
+          }
+        }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(Dashboard);
@@ -21,7 +37,7 @@ describe('Dashboard', () => {
 
   it('muestra el panel principal', () => {
     expect(elemento.querySelector('h2')?.textContent).toContain('Dashboard');
-    expect(elemento.textContent).toContain('Sesión iniciada correctamente');
+    expect(elemento.textContent).toContain('Bienvenido, Ana Soto');
   });
 
   it('no expone controles de depuracion (issue #65)', () => {

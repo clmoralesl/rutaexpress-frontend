@@ -1,0 +1,185 @@
+<ng-template #mensajeError let-bloque="bloque" let-titulo="titulo">
+  <div class="mensaje-error" role="alert">
+    <p>No fue posible cargar esta información.</p>
+    <button type="button" [attr.aria-label]="'Reintentar: ' + titulo" (click)="bloque.cargar()">
+      Reintentar
+    </button>
+  </div>
+</ng-template>
+
+@if (!rol()) {
+  <section class="tarjeta" aria-labelledby="titulo-sin-rol">
+    <h3 id="titulo-sin-rol">Tu cuenta no tiene un rol asignado</h3>
+    <p>Solicita acceso al administrador de RutaExpress para usar el sistema.</p>
+  </section>
+}
+
+@if (accesos().length > 0) {
+  <nav class="accesos" aria-label="Accesos rápidos">
+    @for (acceso of accesos(); track acceso.texto) {
+      <a class="acceso" [routerLink]="acceso.ruta" [fragment]="acceso.fragmento">{{ acceso.texto }}</a>
+    }
+  </nav>
+}
+
+<div class="bloques">
+  @if (vista().kpis; as bloque) {
+    <section class="tarjeta ancho-completo" aria-labelledby="titulo-kpis">
+      <h3 id="titulo-kpis">Envíos creados en las últimas 24 horas</h3>
+      <p>Las cifras consideran solo los envíos creados en este período y su estado actual.</p>
+      @let kpis = bloque.estado();
+      @switch (kpis.fase) {
+        @case ('cargando') {
+          <app-skeleton [rows]="2" />
+        }
+        @case ('error') {
+          <ng-container
+            [ngTemplateOutlet]="mensajeError"
+            [ngTemplateOutletContext]="{ bloque, titulo: 'Envíos creados en las últimas 24 horas' }" />
+        }
+        @case ('listo') {
+          @if (kpis.datos; as cifras) {
+            <dl class="cifras">
+              <div><dt>Creados</dt><dd>{{ cifras.totalEnvios }}</dd></div>
+              <div><dt>Siguen activos</dt><dd>{{ cifras.totalActivos }}</dd></div>
+              <div><dt>Ya entregados</dt><dd>{{ cifras.totalEntregados }}</dd></div>
+              <div>
+                <dt>Tiempo promedio hasta la entrega</dt>
+                <dd>{{ formatearLeadTime(cifras.leadTimePromedioHoras) }}</dd>
+              </div>
+            </dl>
+          } @else {
+            <p class="vacio">No hay envíos creados en las últimas 24 horas.</p>
+          }
+        }
+      }
+    </section>
+  }
+
+  @if (vista().capacidad; as bloque) {
+    <section class="tarjeta ancho-completo" aria-labelledby="titulo-capacidad">
+      <h3 id="titulo-capacidad">Capacidad por servicio</h3>
+      <p>Cupos disponibles frente al máximo diario.</p>
+      @let capacidad = bloque.estado();
+      @switch (capacidad.fase) {
+        @case ('cargando') {
+          <app-skeleton [rows]="4" />
+        }
+        @case ('error') {
+          <ng-container
+            [ngTemplateOutlet]="mensajeError"
+            [ngTemplateOutletContext]="{ bloque, titulo: 'Capacidad por servicio' }" />
+        }
+        @case ('listo') {
+          @if (capacidad.datos.length > 0) {
+            <ul class="filas">
+              @for (servicio of capacidad.datos; track servicio.id) {
+                <li>
+                  <span>{{ servicio.nombre }}</span>
+                  <span>
+                    <strong>{{ servicio.capacidadDisponible }}</strong>
+                    de {{ servicio.capacidadMaximaDiaria }} cupos disponibles
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="vacio">No hay servicios activos en el catálogo.</p>
+          }
+        }
+      }
+    </section>
+  }
+
+  @for (bloque of vista().envios; track bloque.id) {
+    <section class="tarjeta" [attr.aria-labelledby]="'titulo-' + bloque.id">
+      @let envios = bloque.datos.estado();
+      <div class="cabecera-bloque">
+        <h3 [id]="'titulo-' + bloque.id">{{ bloque.titulo }}</h3>
+        @if (envios.fase === 'listo' && bloque.estado) {
+          <span class="contador">
+            {{ envios.datos.length }}<span class="solo-lector"> envíos</span>
+          </span>
+        }
+      </div>
+      <p>{{ bloque.descripcion }}</p>
+      @switch (envios.fase) {
+        @case ('cargando') {
+          <app-skeleton [rows]="3" />
+        }
+        @case ('error') {
+          <ng-container
+            [ngTemplateOutlet]="mensajeError"
+            [ngTemplateOutletContext]="{ bloque: bloque.datos, titulo: bloque.titulo }" />
+        }
+        @case ('listo') {
+          @if (envios.datos.length > 0) {
+            <ul class="filas">
+              @for (envio of envios.datos.slice(0, maximoFilas); track envio.id) {
+                <li>
+                  <span>
+                    <a routerLink="/envios" [queryParams]="parametrosDetalle(bloque, envio)">{{ envio.codigoSeguimiento }}</a>
+                    <small>{{ envio.direccionDestino }}</small>
+                  </span>
+                  <span class="dato-lateral">
+                    <span class="insignia-estado" [class]="claseEstado(envio.estado)">{{ etiquetaEstado(envio.estado) }}</span>
+                    <small>Creado el {{ envio.fechaCreacion | date: 'dd-MM-yyyy' }}</small>
+                  </span>
+                </li>
+              }
+            </ul>
+            @if (bloque.estado && envios.datos.length > maximoFilas) {
+              <p>Se muestran los {{ maximoFilas }} más antiguos.</p>
+            }
+          } @else {
+            <p class="vacio">{{ bloque.vacio }}</p>
+          }
+        }
+      }
+      <a class="enlace-bloque" routerLink="/envios" [queryParams]="parametrosFiltro(bloque)">{{ bloque.textoEnlace }}</a>
+    </section>
+  }
+
+  @if (vista().eventos; as bloque) {
+    <section class="tarjeta ancho-completo" aria-labelledby="titulo-eventos">
+      <h3 id="titulo-eventos">Últimos eventos de auditoría</h3>
+      @let eventos = bloque.estado();
+      @switch (eventos.fase) {
+        @case ('cargando') {
+          <app-skeleton [rows]="5" />
+        }
+        @case ('error') {
+          <ng-container
+            [ngTemplateOutlet]="mensajeError"
+            [ngTemplateOutletContext]="{ bloque, titulo: 'Últimos eventos de auditoría' }" />
+        }
+        @case ('listo') {
+          @if (eventos.datos.length > 0) {
+            <ul class="filas">
+              @for (evento of eventos.datos; track evento.id) {
+                <li>
+                  <span>
+                    <strong>{{ evento.codigoSeguimiento }}</strong>
+                    <small>
+                      @if (evento.estadoAnterior) {
+                        De {{ etiquetaEstado(evento.estadoAnterior) }} a {{ etiquetaEstado(evento.estadoNuevo) }}
+                      } @else {
+                        Sin estado anterior; nuevo: {{ etiquetaEstado(evento.estadoNuevo) }}
+                      }
+                    </small>
+                  </span>
+                  <span class="dato-lateral">
+                    <span>{{ evento.usuarioEmail }}</span>
+                    <small>{{ evento.fechaEvento | date: 'dd-MM-yyyy HH:mm' }}</small>
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="vacio">No hay eventos de auditoría registrados.</p>
+          }
+        }
+      }
+    </section>
+  }
+</div>

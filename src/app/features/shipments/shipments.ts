@@ -150,7 +150,15 @@ export class Shipments implements OnInit {
   ngOnInit(): void {
     this.configurarValidacionRemitenteEmail();
     this.cargarCatalogos();
+    this.aplicarParametroEstado();
     this.cargarEnvios();
+  }
+
+  private aplicarParametroEstado(): void {
+    const estado = this.route.snapshot.queryParamMap.get('estado')?.trim().toUpperCase();
+    if (estado && this.estados.includes(estado)) {
+      this.estado = estado;
+    }
   }
 
   esPersonal(): boolean {
