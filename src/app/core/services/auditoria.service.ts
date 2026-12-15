@@ -14,7 +14,7 @@ export interface EventoAuditoria {
   usuarioRol: string;
   fechaEvento: string;
   fechaRegistro: string;
-  detalles: Record<string, any>;
+  detalles: Record<string, unknown>;
 }
 
 export interface TimelineEnvio {

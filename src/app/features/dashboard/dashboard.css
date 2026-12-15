@@ -87,33 +87,6 @@
 }
 
 /* =========================================
-   BOTONES DEL CONTENIDO
-   ========================================= */
-
-.contenido button {
-  border-radius: 9px;
-  border: 1px solid #ff641c;
-  background: #ff641c;
-  color: #242424;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
-}
-
-.contenido button:hover:not(:disabled) {
-  background: #e9520d;
-  border-color: #e9520d;
-  transform: translateY(-1px);
-}
-
-.contenido button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* =========================================
    RESPONSIVE
    ========================================= */
 
