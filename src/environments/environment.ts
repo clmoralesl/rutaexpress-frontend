@@ -1,6 +1,7 @@
 export const environment = {
   production: false,
   configEjecucionObligatoria: false,
+  mostrarCodigosDemostracion: true,
 
   apiUrl: 'http://localhost:8080', // En produccion la URL llega en /config.js (issue #125)
 
