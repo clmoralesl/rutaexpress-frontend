@@ -55,7 +55,7 @@ describe('RastreoService', () => {
     const req = http.expectOne((r) => r.url.endsWith('/api/publico/seguimiento/RTX-2026-AB12CD'));
     req.flush(null, { status: 404, statusText: 'Not Found' });
 
-    expect(errores.length).toBe(1);
+    expect(errores).toHaveSize(1);
     expect(errores[0]).toEqual(jasmine.any(ErrorSeguimiento));
     expect(errores[0].tipo).toBe('NO_ENCONTRADO');
     expect(errores[0].message).toBe('No se encontró el envío.');
@@ -71,7 +71,7 @@ describe('RastreoService', () => {
     const req = http.expectOne((r) => r.url.endsWith('/api/publico/seguimiento/RTX-2026-AB12CD'));
     req.error(new ProgressEvent('error'));
 
-    expect(errores.length).toBe(1);
+    expect(errores).toHaveSize(1);
     expect(errores[0]).toEqual(jasmine.any(ErrorSeguimiento));
     expect(errores[0].tipo).toBe('CONEXION');
     expect(errores[0].message).toBe('No fue posible conectar con el servidor de seguimiento.');
@@ -87,7 +87,7 @@ describe('RastreoService', () => {
     const req = http.expectOne((r) => r.url.endsWith('/api/publico/seguimiento/RTX-2026-AB12CD'));
     req.flush(null, { status: 503, statusText: 'Service Unavailable' });
 
-    expect(errores.length).toBe(1);
+    expect(errores).toHaveSize(1);
     expect(errores[0]).toEqual(jasmine.any(ErrorSeguimiento));
     expect(errores[0].tipo).toBe('CONSULTA');
     expect(errores[0].message).toBe('Ocurrió un error al consultar el seguimiento.');
@@ -108,7 +108,7 @@ describe('RastreoService', () => {
         req.flush(null, { status, statusText: 'x' });
       }
 
-      expect(errores.length).toBe(1);
+      expect(errores).toHaveSize(1);
       expect(errores[0]).toEqual(jasmine.any(HttpErrorResponse));
       expect(errores[0].status).toBe(status);
     });
