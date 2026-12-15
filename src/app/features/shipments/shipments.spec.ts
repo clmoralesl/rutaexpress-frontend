@@ -944,6 +944,26 @@ describe('Shipments parametro ?detalle=', () => {
     }).compileComponents();
   });
 
+  it('parametroEstadoFiltraAlCargar', () => {
+    mockParams = convertToParamMap({ estado: 'EN_BODEGA' });
+    fixture = TestBed.createComponent(Shipments);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.estado).toBe('EN_BODEGA');
+    expect(enviosServiceMock.listar).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ estado: 'EN_BODEGA' })
+    );
+  });
+
+  it('parametroEstadoDesconocidoSeIgnora', () => {
+    mockParams = convertToParamMap({ estado: 'NO_EXISTE' });
+    fixture = TestBed.createComponent(Shipments);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.estado).toBe('');
+    expect(enviosServiceMock.listar).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ estado: undefined })
+    );
+  });
+
   it('parametroDetalleAbrePanel', () => {
     mockParams = convertToParamMap({ detalle: 'rtx-2026-000002' });
     fixture = TestBed.createComponent(Shipments);

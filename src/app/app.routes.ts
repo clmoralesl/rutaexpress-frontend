@@ -3,7 +3,6 @@ import { Routes } from '@angular/router';
 import { MsalGuard } from '@azure/msal-angular';
 
 import { Login } from './features/login/login';
-import { Dashboard } from './features/dashboard/dashboard';
 import { Landing } from './features/landing/landing';
 import { RastreoComponent } from './features/rastreo/rastreo.component';
 import { CatalogoComponent } from './features/catalogo/catalogo.component';
@@ -55,7 +54,7 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
-    component: Dashboard,
+    loadComponent: () => import('./features/dashboard/dashboard').then(m => m.Dashboard),
     canActivate: [MsalGuard, rolesGuard(...PERMISOS.DASHBOARD)]
   },
   {

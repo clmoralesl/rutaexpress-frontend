@@ -4,11 +4,13 @@
 
     <div class="encabezado">
       <div>
-        <p class="bienvenida">Bienvenido/a</p>
+        <p class="bienvenida">Bienvenido, {{ sesion.nombreUsuario() }}</p>
         <h2>Dashboard</h2>
         <p>Panel principal de RutaExpress.</p>
       </div>
     </div>
+
+    <app-panel-operativo />
 
     <section class="tarjeta">
       <h3>Sesión iniciada correctamente</h3>
