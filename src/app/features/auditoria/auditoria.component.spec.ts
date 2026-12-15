@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AuditoriaComponent } from './auditoria.component';
 import {
   AuditoriaService,
@@ -93,19 +93,13 @@ describe('AuditoriaComponent', () => {
       'listarEventos',
       'obtenerTimelinePorEnvio',
       'buscarEnvioIdPorCodigo',
-      'obtenerTimelinePorEnvioYCodigo',
-      'obtenerEventosContingencia',
-      'obtenerTimelineContingencia'
-    ], {
-      origenDatos: 'ORACLE_DB'
-    });
+      'obtenerTimelinePorEnvioYCodigo'
+    ]);
 
     audSpy.listarEventos.and.returnValue(of(mockPagina));
     audSpy.obtenerTimelinePorEnvio.and.returnValue(of(mockTimelineEnvio4));
     audSpy.buscarEnvioIdPorCodigo.and.returnValue(of(4));
     audSpy.obtenerTimelinePorEnvioYCodigo.and.returnValue(of(mockTimelineEnvio4));
-    audSpy.obtenerEventosContingencia.and.returnValue(mockEventos);
-    audSpy.obtenerTimelineContingencia.and.returnValue(mockTimelineEnvio4);
 
     const authSpy = jasmine.createSpyObj('AuthService', ['tieneRol', 'obtenerRolActivo']);
     authSpy.tieneRol.and.returnValue(true);
@@ -140,6 +134,15 @@ describe('AuditoriaComponent', () => {
     fixture.detectChanges();
   });
 
+  const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const insignia = () =>
+    (fixture.nativeElement as HTMLElement).querySelector('.origen-datos-badge')?.textContent ?? '';
+  const botonReintentar = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-empty-state button');
+  const titulos: Record<number, string> = {
+    0: 'Sin conexión', 401: 'Sesión expirada', 403: 'Acceso restringido', 500: 'Servidor no disponible'
+  };
+
   it('debe inicializarse correctamente el componente de auditoria', () => {
     expect(component).toBeTruthy();
     expect(component.modoVista()).toBe('GLOBAL');
@@ -149,7 +152,7 @@ describe('AuditoriaComponent', () => {
     expect(auditoriaService.listarEventos).toHaveBeenCalled();
     expect(component.eventos().length).toBe(3);
     expect(component.totalElementos()).toBe(3);
-    expect(component.origenDatos()).toBe('ORACLE_DB');
+    expect(insignia()).toContain('En Linea');
 
     // Validar KPIs
     expect(component.totalEventosKPI()).toBe(3);
@@ -281,24 +284,125 @@ describe('AuditoriaComponent', () => {
     expect(component.paginaActual()).toBe(1);
   });
 
-  it('debe cargar contingencia y notificar advertencia si falla el servicio al listar eventos', () => {
-    auditoriaService.listarEventos.and.returnValue(throwError(() => new Error('Error de red')));
-
+  it('muestra un resultado sin coincidencias como vacio, no como error', () => {
+    auditoriaService.listarEventos.and.returnValue(
+      of({ content: [], totalElements: 0, totalPages: 0, size: 20, number: 0 })
+    );
     component.cargarEventos(0);
+    fixture.detectChanges();
 
-    expect(component.origenDatos()).toBe('CONTINGENCIA');
-    expect(component.eventos().length).toBeGreaterThan(0);
-    expect(notificationService.warning).toHaveBeenCalled();
+    expect(component.eventos()).toEqual([]);
+    expect(texto()).toContain('Sin eventos de auditoria');
+    expect(botonReintentar()).toBeNull();
+    expect(insignia()).toContain('En Linea');
   });
 
-  it('debe cargar contingencia de timeline si falla la peticion forense', () => {
-    auditoriaService.obtenerTimelinePorEnvio.and.returnValue(throwError(() => new Error('Timeout')));
+  for (const status of [0, 401, 403, 500]) {
+    it(`flujo global: muestra el error ${status} diferenciado y reintenta la misma pagina`, () => {
+      auditoriaService.listarEventos.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+      component.cargarEventos(2);
+      fixture.detectChanges();
 
+      expect(component.eventos()).toEqual([]);
+      expect(texto()).toContain(titulos[status]);
+      expect(texto()).not.toContain('Sin eventos de auditoria');
+      expect(insignia()).not.toContain('En Linea');
+      expect(fixture.nativeElement.querySelector('.grid-resumen')).toBeNull();
+
+      auditoriaService.listarEventos.and.returnValue(of(mockPagina));
+      botonReintentar()!.click();
+      fixture.detectChanges();
+      expect(auditoriaService.listarEventos.calls.mostRecent().args[0]?.page).toBe(2);
+      expect(component.eventos().length).toBe(3);
+    });
+
+    it(`timeline: muestra el error ${status} diferenciado y permite reintentar`, () => {
+      auditoriaService.obtenerTimelinePorEnvio.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status }))
+      );
+      component.inspeccionarEnvio(4);
+      fixture.detectChanges();
+
+      expect(component.timelineEnvio()).toBeNull();
+      expect(component.cargandoTimeline()).toBeFalse();
+      expect(texto()).toContain(titulos[status]);
+      expect(insignia()).not.toContain('En Linea');
+
+      auditoriaService.obtenerTimelinePorEnvio.and.returnValue(of(mockTimelineEnvio4));
+      botonReintentar()!.click();
+      fixture.detectChanges();
+      expect(component.timelineEnvio()).toEqual(mockTimelineEnvio4);
+    });
+  }
+
+  it('timeline: trata el 404 como envio sin historial', () => {
+    auditoriaService.obtenerTimelinePorEnvio.and.returnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 404, error: { error: 'Recurso No Encontrado', mensaje: 'No se encontro historial' }
+      }))
+    );
+    component.inspeccionarEnvio(999);
+    fixture.detectChanges();
+
+    expect(component.errorTimeline()).toBeNull();
+    expect(texto()).toContain('Sin historial de eventos');
+    expect(botonReintentar()).toBeNull();
+  });
+
+  it('un 404 de infraestructura no se presenta como ausencia de historial', () => {
+    const error = new HttpErrorResponse({ status: 404, error: { message: 'Not Found' } });
+    auditoriaService.obtenerTimelinePorEnvio.and.returnValue(throwError(() => error));
     component.inspeccionarEnvio(4);
+    fixture.detectChanges();
+    expect(texto()).toContain('Error al consultar');
+    expect(texto()).not.toContain('Sin historial de eventos');
 
-    expect(component.origenDatos()).toBe('CONTINGENCIA');
-    expect(component.timelineEnvio()).toBeTruthy();
-    expect(component.cargandoTimeline()).toBeFalse();
+    auditoriaService.buscarEnvioIdPorCodigo.and.returnValue(throwError(() => error));
+    component.busquedaEnvio.set('RE-LIVE-001');
+    component.buscarEnvioPorInput();
+    expect(component.errorTimeline()?.titulo).toBe('Error al consultar');
+    expect(notificationService.info).not.toHaveBeenCalled();
+  });
+
+  it('timeline: un 409 orienta a consultar por codigo de seguimiento', () => {
+    auditoriaService.obtenerTimelinePorEnvio.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 }))
+    );
+    component.inspeccionarEnvio(4);
+    fixture.detectChanges();
+    expect(texto()).toContain('Historial ambiguo');
+  });
+
+  it('reintentar conserva el par envio/codigo', () => {
+    auditoriaService.obtenerTimelinePorEnvioYCodigo.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+    component.verTrazabilidad(mockEventos[0]);
+    component.reintentarConsultaEnvio();
+
+    expect(auditoriaService.obtenerTimelinePorEnvioYCodigo).toHaveBeenCalledTimes(2);
+    expect(auditoriaService.obtenerTimelinePorEnvioYCodigo.calls.mostRecent().args).toEqual([4, 'RE-LIVE-001']);
+    expect(auditoriaService.obtenerTimelinePorEnvio).not.toHaveBeenCalled();
+  });
+
+  it('abrir la inspeccion sin envio seleccionado no consulta un envio por defecto', () => {
+    component.abrirInspeccionForense();
+    fixture.detectChanges();
+
+    expect(auditoriaService.obtenerTimelinePorEnvio).not.toHaveBeenCalled();
+    expect(texto()).toContain('Selecciona un envío');
+    expect(insignia()).not.toContain('En Linea');
+  });
+
+  it('descarta la respuesta tardia de otro envio', () => {
+    const lenta = new Subject<TimelineEnvio>();
+    auditoriaService.obtenerTimelinePorEnvio.and.returnValue(lenta);
+    component.inspeccionarEnvio(5);
+    auditoriaService.obtenerTimelinePorEnvio.and.returnValue(of(mockTimelineEnvio4));
+    component.inspeccionarEnvio(4);
+    lenta.next({ ...mockTimelineEnvio4, envioId: 5 });
+
+    expect(component.timelineEnvio()?.envioId).toBe(4);
   });
 
   it('C24: busca por codigo en el servidor y consulta el historial por par', () => {
@@ -314,7 +418,7 @@ describe('AuditoriaComponent', () => {
     expect(component.modoVista()).toBe('ENVIO');
   });
 
-  it('C25: codigo inexistente notifica sin contingencia', () => {
+  it('C25: codigo inexistente notifica sin inventar historial', () => {
     auditoriaService.buscarEnvioIdPorCodigo.and.returnValue(of(null));
 
     component.busquedaEnvio.set('INEXISTENTE-123');
@@ -323,42 +427,39 @@ describe('AuditoriaComponent', () => {
     expect(auditoriaService.buscarEnvioIdPorCodigo).toHaveBeenCalledWith('INEXISTENTE-123');
     expect(notificationService.info).toHaveBeenCalledWith('No se encontro ningun envio con el codigo o ID: INEXISTENTE-123');
     expect(component.timelineEnvio()).toBeNull();
-    expect(auditoriaService.obtenerEventosContingencia).not.toHaveBeenCalled();
   });
 
-  it('C26: sin servidor usa la busqueda local existente', () => {
-    auditoriaService.buscarEnvioIdPorCodigo.and.returnValue(
-      throwError(() => new HttpErrorResponse({ status: 0 }))
-    );
+  for (const status of [0, 401, 500]) {
+    it(`C26: la busqueda por codigo muestra el error ${status} y reintenta el mismo codigo`, () => {
+      auditoriaService.buscarEnvioIdPorCodigo.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status }))
+      );
+      component.busquedaEnvio.set('RE-LIVE-001');
+      component.buscarEnvioPorInput();
+      fixture.detectChanges();
 
-    component.busquedaEnvio.set('RE-LIVE-001');
-    component.buscarEnvioPorInput();
+      expect(auditoriaService.obtenerTimelinePorEnvio).not.toHaveBeenCalled();
+      expect(texto()).toContain(titulos[status]);
 
-    expect(auditoriaService.obtenerTimelinePorEnvio).toHaveBeenCalledWith(4);
-  });
+      component.busquedaEnvio.set('OTRO');
+      auditoriaService.buscarEnvioIdPorCodigo.and.returnValue(of(4));
+      botonReintentar()!.click();
+      expect(auditoriaService.buscarEnvioIdPorCodigo.calls.mostRecent().args).toEqual(['RE-LIVE-001']);
+      expect(component.timelineEnvio()).toEqual(mockTimelineEnvio4);
+      expect(component.errorTimeline()).toBeNull();
+    });
+  }
 
-  it('C26: servidor con error 500 usa la busqueda local existente', () => {
-    auditoriaService.buscarEnvioIdPorCodigo.and.returnValue(
-      throwError(() => new HttpErrorResponse({ status: 500 }))
-    );
-
-    component.busquedaEnvio.set('RE-LIVE-001');
-    component.buscarEnvioPorInput();
-
-    expect(auditoriaService.obtenerTimelinePorEnvio).toHaveBeenCalledWith(4);
-  });
-
-  it('AJ5: servidor con error 403 notifica restriccion de rol para busqueda por codigo', () => {
+  it('AJ5: servidor con error 403 informa la restriccion de rol para busqueda por codigo', () => {
     auditoriaService.buscarEnvioIdPorCodigo.and.returnValue(
       throwError(() => new HttpErrorResponse({ status: 403 }))
     );
-
     component.busquedaEnvio.set('RTX-2026-000004');
     component.buscarEnvioPorInput();
+    fixture.detectChanges();
 
-    expect(notificationService.warning).toHaveBeenCalledWith(
-      'Su rol no permite buscar por codigo de seguimiento. Use el ID del envio.'
-    );
+    expect(texto()).toContain('Acceso restringido');
+    expect(texto()).toContain('Su rol no permite buscar por codigo de seguimiento. Use el ID del envio.');
   });
 
   it('C27: entrada numerica inspecciona por id', () => {
@@ -379,18 +480,11 @@ describe('AuditoriaComponent', () => {
     expect(codigoElem?.textContent?.trim()).toBe('RE-LIVE-001');
   });
 
-  it('verTrazabilidad utiliza el par si origenDatos es ORACLE_DB', () => {
-    component.origenDatos.set('ORACLE_DB');
+  it('verTrazabilidad consulta siempre por el par envio/codigo', () => {
     component.verTrazabilidad(mockEventos[0]);
 
     expect(auditoriaService.obtenerTimelinePorEnvioYCodigo).toHaveBeenCalledWith(4, 'RE-LIVE-001');
-  });
-
-  it('verTrazabilidad utiliza camino simple por id si origenDatos es CONTINGENCIA', () => {
-    component.origenDatos.set('CONTINGENCIA');
-    component.verTrazabilidad(mockEventos[0]);
-
-    expect(auditoriaService.obtenerTimelinePorEnvio).toHaveBeenCalledWith(4);
+    expect(auditoriaService.obtenerTimelinePorEnvio).not.toHaveBeenCalled();
   });
 
   it('regresionFlujoGlobalMuestraCodigoYResponsable', () => {

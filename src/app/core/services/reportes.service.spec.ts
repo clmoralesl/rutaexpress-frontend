@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Observable } from 'rxjs';
 import {
   KpisResumen,
   RendimientoCourier,
@@ -100,30 +101,6 @@ describe('ReportesService', () => {
     req.flush(mockKpis);
   });
 
-  it('no debe ocultar errores 401 o 403 con datos de contingencia', () => {
-    service.obtenerKpis('ultimas24h').subscribe({
-      next: () => fail('No debe retornar contingencia ante error 401'),
-      error: (err) => {
-        expect(err.status).toBe(401);
-      }
-    });
-
-    const req = httpMock.expectOne(`${baseUrl}/kpis?rango=ultimas24h`);
-    req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
-  });
-
-  it('debe retornar KPIs de contingencia si la API falla con error HTTP 500', () => {
-    service.obtenerKpis('ultimas24h').subscribe(kpis => {
-      expect(kpis).toBeTruthy();
-      expect(kpis.totalEnvios).toBeGreaterThan(0);
-      expect(kpis.volumenPorHora.length).toBeGreaterThan(0);
-      expect(service.origenDatos).toBe('CONTINGENCIA');
-    });
-
-    const req = httpMock.expectOne(`${baseUrl}/kpis?rango=ultimas24h`);
-    req.flush('Error interno', { status: 500, statusText: 'Internal Server Error' });
-  });
-
   it('debe obtener top servicios exitosamente desde la API REST', () => {
     service.obtenerTopServicios('ultimos7dias').subscribe(servicios => {
       expect(servicios.length).toBe(1);
@@ -134,16 +111,6 @@ describe('ReportesService', () => {
     const req = httpMock.expectOne(`${baseUrl}/top-servicios?rango=ultimos7dias`);
     expect(req.request.method).toBe('GET');
     req.flush(mockTopServicios);
-  });
-
-  it('debe retornar top servicios de contingencia si la API falla', () => {
-    service.obtenerTopServicios('ultimos7dias').subscribe(servicios => {
-      expect(servicios.length).toBeGreaterThan(0);
-      expect(servicios[0].servicioNombre).toBeDefined();
-    });
-
-    const req = httpMock.expectOne(`${baseUrl}/top-servicios?rango=ultimos7dias`);
-    req.flush('Fallo de red', { status: 503, statusText: 'Service Unavailable' });
   });
 
   it('debe obtener rendimiento de couriers exitosamente', () => {
@@ -157,23 +124,37 @@ describe('ReportesService', () => {
     req.flush(mockRendimiento);
   });
 
-  it('debe retornar rendimiento de couriers de contingencia ante error 404', () => {
-    service.obtenerRendimientoCouriers().subscribe(couriers => {
-      expect(couriers.length).toBeGreaterThan(0);
-      expect(couriers[0].usuarioRol).toBeDefined();
+  const kpisVacios: KpisResumen = {
+    leadTimePromedioHoras: 0, tasaCumplimiento: 0, totalEnvios: 0, totalActivos: 0,
+    totalEntregados: 0, totalCancelados: 0, distribucionPorEstado: {}, volumenPorHora: []
+  };
+  const consultas: { nombre: string; url: string; vacio: object; ejecutar: () => Observable<unknown> }[] = [
+    { nombre: 'KPIs', url: `${baseUrl}/kpis?rango=ultimas24h`, vacio: kpisVacios, ejecutar: () => service.obtenerKpis('ultimas24h') },
+    { nombre: 'top servicios', url: `${baseUrl}/top-servicios?rango=ultimos7dias`, vacio: [], ejecutar: () => service.obtenerTopServicios('ultimos7dias') },
+    { nombre: 'rendimiento', url: `${baseUrl}/rendimiento-couriers`, vacio: [], ejecutar: () => service.obtenerRendimientoCouriers() }
+  ];
+
+  for (const consulta of consultas) {
+    it(`${consulta.nombre}: entrega una respuesta vacia valida sin sustituirla`, () => {
+      let recibido: unknown;
+      consulta.ejecutar().subscribe(res => (recibido = res));
+      httpMock.expectOne(consulta.url).flush(consulta.vacio);
+      expect(recibido).toEqual(consulta.vacio);
     });
 
-    const req = httpMock.expectOne(`${baseUrl}/rendimiento-couriers`);
-    req.flush('Error 404', { status: 404, statusText: 'Not Found' });
-  });
+    for (const status of [0, 401, 403, 404, 500, 503]) {
+      it(`${consulta.nombre}: propaga el error ${status} sin emitir datos`, () => {
+        const exito = jasmine.createSpy('exito');
+        let error: HttpErrorResponse | undefined;
+        consulta.ejecutar().subscribe({ next: exito, error: err => (error = err) });
 
-  it('debe retornar datasets de contingencia validos para todos los rangos', () => {
-    const r24 = service.obtenerKpisContingencia('ultimas24h');
-    const r7d = service.obtenerKpisContingencia('ultimos7dias');
-    const rMes = service.obtenerKpisContingencia('ultimomes');
+        const req = httpMock.expectOne(consulta.url);
+        if (status === 0) req.error(new ProgressEvent('error'));
+        else req.flush('fallo', { status, statusText: 'Error' });
 
-    expect(r24.volumenPorHora.length).toBeGreaterThan(0);
-    expect(r7d.volumenPorHora.length).toBeGreaterThan(0);
-    expect(rMes.volumenPorHora.length).toBeGreaterThan(0);
-  });
+        expect(exito).not.toHaveBeenCalled();
+        expect(error?.status).toBe(status);
+      });
+    }
+  }
 });

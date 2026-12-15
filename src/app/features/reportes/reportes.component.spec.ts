@@ -1,9 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { ReportesComponent } from './reportes.component';
 import {
   KpisResumen,
@@ -12,14 +11,12 @@ import {
   TopServicio
 } from '../../core/services/reportes.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { NotificationService } from '../../shared/feedback/notification.service';
 
 describe('ReportesComponent', () => {
   let component: ReportesComponent;
   let fixture: ComponentFixture<ReportesComponent>;
   let reportesService: jasmine.SpyObj<ReportesService>;
   let authService: jasmine.SpyObj<AuthService>;
-  let notificationService: jasmine.SpyObj<NotificationService>;
 
   const mockKpis: KpisResumen = {
     leadTimePromedioHoras: 5.26,
@@ -62,27 +59,16 @@ describe('ReportesComponent', () => {
     const repSpy = jasmine.createSpyObj('ReportesService', [
       'obtenerKpis',
       'obtenerTopServicios',
-      'obtenerRendimientoCouriers',
-      'obtenerKpisContingencia',
-      'obtenerTopServiciosContingencia',
-      'obtenerRendimientoCouriersContingencia'
-    ], {
-      origenDatos: 'MOTOR_ANALITICO'
-    });
+      'obtenerRendimientoCouriers'
+    ]);
 
     repSpy.obtenerKpis.and.returnValue(of(mockKpis));
     repSpy.obtenerTopServicios.and.returnValue(of(mockTopServicios));
     repSpy.obtenerRendimientoCouriers.and.returnValue(of(mockRendimiento));
-    repSpy.obtenerKpisContingencia.and.returnValue(mockKpis);
-    repSpy.obtenerTopServiciosContingencia.and.returnValue(mockTopServicios);
-    repSpy.obtenerRendimientoCouriersContingencia.and.returnValue(mockRendimiento);
 
     const authSpy = jasmine.createSpyObj('AuthService', ['tieneRol', 'obtenerRolActivo']);
     authSpy.tieneRol.and.returnValue(true);
     authSpy.obtenerRolActivo.and.returnValue('ROLE_ADMIN');
-
-    const notifSpy = jasmine.createSpyObj('NotificationService', ['success', 'warning', 'error', 'info', 'dismiss']);
-    (notifSpy as any).messages = signal([]);
 
     await TestBed.configureTestingModule({
       imports: [ReportesComponent],
@@ -91,8 +77,7 @@ describe('ReportesComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: ReportesService, useValue: repSpy },
-        { provide: AuthService, useValue: authSpy },
-        { provide: NotificationService, useValue: notifSpy }
+        { provide: AuthService, useValue: authSpy }
       ]
     }).compileComponents();
 
@@ -100,9 +85,14 @@ describe('ReportesComponent', () => {
     component = fixture.componentInstance;
     reportesService = TestBed.inject(ReportesService) as jasmine.SpyObj<ReportesService>;
     authService = TestBed.inject(AuthService) as jasmine.SpyObj<AuthService>;
-    notificationService = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
     fixture.detectChanges();
   });
+
+  const texto = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const insignia = () =>
+    (fixture.nativeElement as HTMLElement).querySelector('.origen-datos-badge')?.textContent ?? '';
+  const botonesReintentar = () =>
+    (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('app-empty-state button');
 
   it('debe crearse correctamente el componente de reportes', () => {
     expect(component).toBeTruthy();
@@ -116,8 +106,8 @@ describe('ReportesComponent', () => {
 
     expect(component.leadTimeFormateado()).toBe('5.3 hrs');
     expect(component.tasaCumplimientoFormateada()).toBe('97.4%');
-    expect(component.facturacionEstimadaFormateada()).toBe('$9.700'); // 2 entregados * 4850
-    expect(component.origenDatos()).toBe('MOTOR_ANALITICO');
+    expect(insignia()).toContain('En Linea');
+    expect(texto()).not.toContain('Facturacion');
   });
 
   it('debe calcular los segmentos de la dona de distribucion de estados', () => {
@@ -176,14 +166,61 @@ describe('ReportesComponent', () => {
     expect(component.puntoSeleccionadoVolumen()).toBeNull();
   });
 
-  it('debe cargar datos de contingencia si el servicio falla', () => {
-    reportesService.obtenerKpis.and.returnValue(throwError(() => new Error('Error')));
+  it('muestra un periodo vacio valido sin inventar cifras', () => {
+    reportesService.obtenerKpis.and.returnValue(of({
+      ...mockKpis, totalEnvios: 0, totalActivos: 0, totalEntregados: 0, distribucionPorEstado: {}, volumenPorHora: []
+    }));
+    reportesService.obtenerTopServicios.and.returnValue(of([]));
+    reportesService.obtenerRendimientoCouriers.and.returnValue(of([]));
 
     component.cargarReportes('ultimas24h');
+    fixture.detectChanges();
 
-    expect(component.origenDatos()).toBe('CONTINGENCIA');
-    expect(component.kpis()).toBeTruthy();
-    expect(component.cargando()).toBeFalse();
+    expect(texto()).toContain('Sin envíos en este periodo');
+    expect(texto()).toContain('No se registran servicios para el periodo seleccionado.');
+    expect(fixture.nativeElement.querySelector('.grid-resumen-kpis')).toBeNull();
+    expect(botonesReintentar().length).toBe(0);
+    expect(insignia()).toContain('En Linea');
+  });
+
+  it('no afirma En Linea mientras espera al servidor', () => {
+    reportesService.obtenerKpis.and.returnValue(new Subject<KpisResumen>());
+    component.cargarReportes('ultimas24h');
+    fixture.detectChanges();
+    expect(insignia()).not.toContain('En Linea');
+  });
+
+  it('un fallo parcial conserva los KPIs reales y reintenta solo el bloque fallido', () => {
+    reportesService.obtenerTopServicios.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+    component.cargarReportes('ultimas24h');
+    fixture.detectChanges();
+
+    expect(component.kpis()).toEqual(mockKpis);
+    expect(insignia()).toContain('Datos incompletos');
+    expect(botonesReintentar().length).toBe(1);
+
+    reportesService.obtenerKpis.calls.reset();
+    reportesService.obtenerTopServicios.and.returnValue(of(mockTopServicios));
+    botonesReintentar()[0].click();
+    fixture.detectChanges();
+
+    expect(reportesService.obtenerKpis).not.toHaveBeenCalled();
+    expect(component.topServicios()).toEqual(mockTopServicios);
+    expect(insignia()).toContain('En Linea');
+  });
+
+  it('descarta la respuesta tardia de un rango anterior', () => {
+    const lenta = new Subject<KpisResumen>();
+    reportesService.obtenerKpis.and.returnValue(lenta);
+    component.cambiarRango('ultimomes');
+
+    reportesService.obtenerKpis.and.returnValue(of(mockKpis));
+    component.cambiarRango('historico');
+    lenta.next({ ...mockKpis, totalEnvios: 999 });
+
+    expect(component.kpis()).toEqual(mockKpis);
   });
 
   it('debe retornar etiquetas en espanol para estados y rangos', () => {
@@ -197,38 +234,32 @@ describe('ReportesComponent', () => {
     expect(component.obtenerEtiquetaRango('historico')).toBe('Historico / Todo');
   });
 
-
-  for (const status of [401, 403]) {
-    it(`no muestra datos de contingencia ante HTTP ${status}`, () => {
-      expect(component.kpis()).not.toBeNull();
-      expect(component.topServicios().length).toBeGreaterThan(0);
-      expect(component.rendimientoCouriers().length).toBeGreaterThan(0);
-
+  const titulos: Record<number, string> = {
+    0: 'Sin conexión', 401: 'Sesión expirada', 403: 'Acceso restringido', 500: 'Servidor no disponible'
+  };
+  for (const status of [0, 401, 403, 500]) {
+    it(`muestra el error ${status} diferenciado, sin datos, y permite reintentar`, () => {
       const error = new HttpErrorResponse({ status });
-
-      reportesService.obtenerKpis.and.returnValue(
-        throwError(() => error)
-      );
-      reportesService.obtenerTopServicios.and.returnValue(
-        throwError(() => error)
-      );
-      reportesService.obtenerRendimientoCouriers.and.returnValue(
-        throwError(() => error)
-      );
+      reportesService.obtenerKpis.and.returnValue(throwError(() => error));
+      reportesService.obtenerTopServicios.and.returnValue(throwError(() => error));
+      reportesService.obtenerRendimientoCouriers.and.returnValue(throwError(() => error));
 
       component.cargarReportes('ultimas24h');
+      fixture.detectChanges();
 
       expect(component.kpis()).toBeNull();
       expect(component.topServicios()).toEqual([]);
       expect(component.rendimientoCouriers()).toEqual([]);
       expect(component.cargando()).toBeFalse();
+      expect(texto()).toContain(titulos[status]);
+      expect(insignia()).not.toContain('En Linea');
+      expect(botonesReintentar().length).toBe(3);
 
-      expect(reportesService.obtenerKpisContingencia)
-        .not.toHaveBeenCalled();
-      expect(reportesService.obtenerTopServiciosContingencia)
-        .not.toHaveBeenCalled();
-      expect(reportesService.obtenerRendimientoCouriersContingencia)
-        .not.toHaveBeenCalled();
+      reportesService.obtenerKpis.and.returnValue(of(mockKpis));
+      botonesReintentar()[0].click();
+      fixture.detectChanges();
+      expect(component.kpis()).toEqual(mockKpis);
+      expect(component.errorKpis()).toBeNull();
     });
   }
 
