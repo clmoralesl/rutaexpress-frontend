@@ -89,6 +89,9 @@ describe('AuthService', () => {
       configurarToken(['ROLE_ADMIN']);
       await service.cargarRoles();
       expect(service.obtenerRoles()).toEqual(['ADMIN']);
+      expect(service.tieneRol('ROLE_ADMIN')).toBeTrue();
+      expect(service.tieneRol('ADMIN')).toBeTrue();
+      expect(service.tieneRol('ROLE_CLIENTE')).toBeFalse();
     });
 
     it('retorna vacio cuando el token no contiene roles', async () => {

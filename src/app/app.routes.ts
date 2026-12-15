@@ -1,3 +1,4 @@
+import { PERMISOS } from './core/auth/roles';
 import { Routes } from '@angular/router';
 import { MsalGuard } from '@azure/msal-angular';
 
@@ -34,39 +35,47 @@ export const routes: Routes = [
   },
   {
     path: 'catalogo',
-    component: CatalogoComponent
+    component: CatalogoComponent,
+    canActivate: [MsalGuard]
   },
   {
     path: 'auditoria',
-    component: AuditoriaComponent
+    component: AuditoriaComponent,
+    canActivate: [MsalGuard, rolesGuard(...PERMISOS.AUDITORIA)]
   },
   {
     path: 'auditoria/:envioId',
-    component: AuditoriaComponent
+    component: AuditoriaComponent,
+    canActivate: [MsalGuard, rolesGuard(...PERMISOS.AUDITORIA_ENVIO)]
   },
   {
     path: 'reportes',
-    component: ReportesComponent
+    component: ReportesComponent,
+    canActivate: [MsalGuard, rolesGuard(...PERMISOS.REPORTES)]
   },
   {
     path: 'dashboard',
     component: Dashboard,
-    canActivate: [MsalGuard]
+    canActivate: [MsalGuard, rolesGuard(...PERMISOS.DASHBOARD)]
   },
   {
     path: 'envios/preregistro/:codigo',
     loadComponent: () => import('./features/shipments/guia-preregistro/guia-preregistro.component').then(m => m.GuiaPreregistroComponent),
-    canActivate: [MsalGuard]
+    canActivate: [MsalGuard, rolesGuard(...PERMISOS.PREREGISTRO)]
   },
   {
     path: 'envios',
     loadComponent: () => import('./features/shipments/shipments').then(m => m.Shipments),
-    canActivate: [MsalGuard]
+    canActivate: [MsalGuard, rolesGuard(...PERMISOS.ENVIOS)]
   },
   {
     path: 'bodega',
     loadComponent: () => import('./features/bodega/bodega.component').then(m => m.BodegaComponent),
-    canActivate: [MsalGuard, rolesGuard('ADMIN', 'DESPACHADOR', 'OPERADOR')]
+    canActivate: [MsalGuard, rolesGuard(...PERMISOS.BODEGA)]
+  },
+  {
+    path: 'acceso-denegado',
+    loadComponent: () => import('./features/acceso-denegado.component').then(m => m.AccesoDenegadoComponent)
   },
   {
     path: '**',

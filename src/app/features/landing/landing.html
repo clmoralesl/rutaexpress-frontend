@@ -234,7 +234,7 @@
         y coordinar tus operaciones.
       </p>
 
-      @if (nombreUsuario()) {
+      @if (puedeAcceder(permisos.DASHBOARD)) {
         <button
           type="button"
           class="corporate-button"
@@ -296,9 +296,9 @@
       <h3>Explorar</h3>
       <a routerLink="/" fragment="inicio">Inicio</a>
       <a routerLink="/" fragment="servicios">Servicios</a>
-      <a routerLink="/catalogo">Catálogo de Servicios</a>
-      <a routerLink="/auditoria">Auditoría & Trazabilidad</a>
-      <a routerLink="/reportes">Reportería & Analítica</a>
+      @if (sesion.autenticado()) { <a routerLink="/catalogo">Catálogo de Servicios</a> }
+      @if (puedeAcceder(permisos.AUDITORIA)) { <a routerLink="/auditoria">Auditoría & Trazabilidad</a> }
+      @if (puedeAcceder(permisos.REPORTES)) { <a routerLink="/reportes">Reportería & Analítica</a> }
       <a routerLink="/" fragment="seguimiento">Seguimiento</a>
       <a routerLink="/" fragment="empresas">Acceso corporativo</a>
     </div>

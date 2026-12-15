@@ -1,3 +1,4 @@
+import { PERMISOS } from '../../core/auth/roles';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -264,6 +265,14 @@ export class ReportesComponent implements OnInit {
     private readonly notificationService: NotificationService
   ) {}
 
+  puedeVerTopServicios(): boolean {
+    return this.authService.tieneRol(...PERMISOS.TOP_SERVICIOS);
+  }
+
+  puedeVerRendimiento(): boolean {
+    return this.authService.tieneRol(...PERMISOS.RENDIMIENTO_COURIERS);
+  }
+
   ngOnInit(): void {
     this.cargarReportes(this.rangoSeleccionado());
   }
@@ -295,27 +304,34 @@ export class ReportesComponent implements OnInit {
       }
     });
 
-    this.reportesService.obtenerTopServicios(rango).subscribe({
-      next: top => this.topServicios.set(top),
-      error: err => {
-        if (err?.status === 401 || err?.status === 403) {
-          this.topServicios.set([]);
-          return;
+    this.topServicios.set([]);
+    if (this.puedeVerTopServicios()) {
+      this.reportesService.obtenerTopServicios(rango).subscribe({
+        next: top => this.topServicios.set(top),
+        error: err => {
+          if (err?.status === 401 || err?.status === 403) {
+            this.topServicios.set([]);
+            return;
+          }
+          this.topServicios.set(this.reportesService.obtenerTopServiciosContingencia());
         }
-        this.topServicios.set(this.reportesService.obtenerTopServiciosContingencia());
-      }
-    });
+      });
 
-    this.reportesService.obtenerRendimientoCouriers().subscribe({
-      next: couriers => this.rendimientoCouriers.set(couriers),
-      error: err => {
-        if (err?.status === 401 || err?.status === 403) {
-          this.rendimientoCouriers.set([]);
-          return;
+    }
+
+    this.rendimientoCouriers.set([]);
+    if (this.puedeVerRendimiento()) {
+      this.reportesService.obtenerRendimientoCouriers().subscribe({
+        next: couriers => this.rendimientoCouriers.set(couriers),
+        error: err => {
+          if (err?.status === 401 || err?.status === 403) {
+            this.rendimientoCouriers.set([]);
+            return;
+          }
+          this.rendimientoCouriers.set(this.reportesService.obtenerRendimientoCouriersContingencia());
         }
-        this.rendimientoCouriers.set(this.reportesService.obtenerRendimientoCouriersContingencia());
-      }
-    });
+      });
+    }
   }
 
   /**

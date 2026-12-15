@@ -1,3 +1,4 @@
+import { PERMISOS } from '../../core/auth/roles';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, signal } from '@angular/core';
@@ -97,6 +98,10 @@ export class AuditoriaComponent implements OnInit {
     private readonly route: ActivatedRoute
   ) {}
 
+  puedeVerFlujoGlobal(): boolean {
+    return this.authService.tieneRol(...PERMISOS.AUDITORIA);
+  }
+
   ngOnInit(): void {
     // Verificar si se paso un parametro de ruta :envioId
     this.route.paramMap.subscribe(params => {
@@ -116,6 +121,11 @@ export class AuditoriaComponent implements OnInit {
    * Carga la lista paginada de eventos aplicando los filtros actuales.
    */
   cargarEventos(pagina: number = 0): void {
+    if (!this.puedeVerFlujoGlobal()) {
+      this.eventos.set([]);
+      this.cargando.set(false);
+      return;
+    }
     this.cargando.set(true);
     this.paginaActual.set(pagina);
 
@@ -199,6 +209,10 @@ export class AuditoriaComponent implements OnInit {
    * Retorna a la vista del flujo global de eventos.
    */
   volverAlFlujoGlobal(): void {
+    if (!this.puedeVerFlujoGlobal()) {
+      this.notificationService.warning('No tienes permisos para acceder a la auditoria global.');
+      return;
+    }
     this.modoVista.set('GLOBAL');
     this.timelineEnvio.set(null);
     this.envioSeleccionadoId.set(null);

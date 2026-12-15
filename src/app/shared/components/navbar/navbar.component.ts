@@ -1,3 +1,4 @@
+import { PERMISOS } from '../../../core/auth/roles';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,12 +28,12 @@ export const ENLACES_NAVEGACION: readonly EnlaceNavegacion[] = [
   { etiqueta: 'Inicio',    ruta: '/',          soloAutenticado: false, exacto: true },
   { etiqueta: 'Cotizar',   ruta: '/cotizar',   soloAutenticado: false },
   { etiqueta: 'Rastreo',   ruta: '/rastreo',   soloAutenticado: false },
-  { etiqueta: 'Dashboard', ruta: '/dashboard', soloAutenticado: true },
+  { etiqueta: 'Dashboard', ruta: '/dashboard', soloAutenticado: true, roles: PERMISOS.DASHBOARD },
   { etiqueta: 'Catálogo',  ruta: '/catalogo',  soloAutenticado: true },
-  { etiqueta: 'Envíos',    ruta: '/envios',    soloAutenticado: true, roles: ['ADMIN', 'DESPACHADOR', 'CLIENTE', 'OPERADOR'] },
-  { etiqueta: 'Bodega',    ruta: '/bodega',    soloAutenticado: true, roles: ['ADMIN', 'DESPACHADOR', 'OPERADOR'] },
-  { etiqueta: 'Auditoría', ruta: '/auditoria', soloAutenticado: true, roles: ['ADMIN', 'AUDITOR'] },
-  { etiqueta: 'Reportes',  ruta: '/reportes',  soloAutenticado: true, roles: ['ADMIN', 'AUDITOR', 'OPERADOR'] }
+  { etiqueta: 'Envíos',    ruta: '/envios',    soloAutenticado: true, roles: PERMISOS.ENVIOS },
+  { etiqueta: 'Bodega',    ruta: '/bodega',    soloAutenticado: true, roles: PERMISOS.BODEGA },
+  { etiqueta: 'Auditoría', ruta: '/auditoria', soloAutenticado: true, roles: PERMISOS.AUDITORIA },
+  { etiqueta: 'Reportes',  ruta: '/reportes',  soloAutenticado: true, roles: PERMISOS.REPORTES }
 ];
 
 @Component({

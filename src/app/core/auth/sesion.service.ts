@@ -1,3 +1,4 @@
+import { normalizarRol } from './roles';
 import { Injectable, signal, computed, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MsalBroadcastService, MsalService } from '@azure/msal-angular';
@@ -61,7 +62,7 @@ export class SesionService {
    */
   tieneRol(...rolesPermitidos: string[]): boolean {
     const rolesUsuario = this.roles();
-    return rolesPermitidos.some((rol) => rolesUsuario.includes(rol));
+    return rolesPermitidos.some((rol) => rolesUsuario.some(actual => normalizarRol(actual) === normalizarRol(rol)));
   }
 
   /**
