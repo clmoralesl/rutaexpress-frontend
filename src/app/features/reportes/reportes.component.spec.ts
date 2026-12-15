@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -197,4 +197,38 @@ describe('ReportesComponent', () => {
     expect(component.obtenerEtiquetaRango('historico')).toBe('Historico / Todo');
   });
 
+
+  for (const status of [401, 403]) {
+    it(`no muestra datos de contingencia ante HTTP ${status}`, () => {
+      expect(component.kpis()).not.toBeNull();
+      expect(component.topServicios().length).toBeGreaterThan(0);
+      expect(component.rendimientoCouriers().length).toBeGreaterThan(0);
+
+      const error = new HttpErrorResponse({ status });
+
+      reportesService.obtenerKpis.and.returnValue(
+        throwError(() => error)
+      );
+      reportesService.obtenerTopServicios.and.returnValue(
+        throwError(() => error)
+      );
+      reportesService.obtenerRendimientoCouriers.and.returnValue(
+        throwError(() => error)
+      );
+
+      component.cargarReportes('ultimas24h');
+
+      expect(component.kpis()).toBeNull();
+      expect(component.topServicios()).toEqual([]);
+      expect(component.rendimientoCouriers()).toEqual([]);
+      expect(component.cargando()).toBeFalse();
+
+      expect(reportesService.obtenerKpisContingencia)
+        .not.toHaveBeenCalled();
+      expect(reportesService.obtenerTopServiciosContingencia)
+        .not.toHaveBeenCalled();
+      expect(reportesService.obtenerRendimientoCouriersContingencia)
+        .not.toHaveBeenCalled();
+    });
+  }
 });

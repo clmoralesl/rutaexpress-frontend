@@ -136,7 +136,14 @@ export class AuditoriaComponent implements OnInit {
         this.origenDatos.set(this.auditoriaService.origenDatos);
         this.cargando.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.eventos.set([]);
+          this.totalElementos.set(0);
+          this.totalPaginas.set(0);
+          this.cargando.set(false);
+          return;
+        }
         const fallback = this.auditoriaService.obtenerEventosContingencia();
         this.eventos.set(fallback);
         this.totalElementos.set(fallback.length);
@@ -174,7 +181,12 @@ export class AuditoriaComponent implements OnInit {
         this.origenDatos.set(this.auditoriaService.origenDatos);
         this.cargandoTimeline.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.timelineEnvio.set(null);
+          this.cargandoTimeline.set(false);
+          return;
+        }
         const fallback = this.auditoriaService.obtenerTimelineContingencia(envioId);
         this.timelineEnvio.set(fallback);
         this.origenDatos.set('CONTINGENCIA');

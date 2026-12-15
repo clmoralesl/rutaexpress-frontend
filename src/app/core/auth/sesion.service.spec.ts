@@ -30,6 +30,8 @@ describe('SesionService', () => {
 
     mockAuthService = {
       obtenerRoles: jasmine.createSpy('obtenerRoles').and.returnValue([]),
+      cargarRoles: jasmine.createSpy('cargarRoles').and.resolveTo(undefined),
+      limpiarRoles: jasmine.createSpy('limpiarRoles'),
       iniciarSesion: jasmine.createSpy('iniciarSesion'),
       cerrarSesion: jasmine.createSpy('cerrarSesion')
     };

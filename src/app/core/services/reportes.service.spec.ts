@@ -90,14 +90,26 @@ describe('ReportesService', () => {
     req.flush(mockKpis);
   });
 
-  it('debe enviar cabecera Authorization Bearer si existe token en sessionStorage', () => {
+  it('no debe inyectar manualmente Authorization desde sessionStorage (confia en MsalInterceptor)', () => {
     sessionStorage.setItem('access_token', 'jwt-test-token-reportes');
 
     service.obtenerKpis('ultimas24h').subscribe();
 
     const req = httpMock.expectOne(`${baseUrl}/kpis?rango=ultimas24h`);
-    expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-test-token-reportes');
+    expect(req.request.headers.has('Authorization')).toBeFalse();
     req.flush(mockKpis);
+  });
+
+  it('no debe ocultar errores 401 o 403 con datos de contingencia', () => {
+    service.obtenerKpis('ultimas24h').subscribe({
+      next: () => fail('No debe retornar contingencia ante error 401'),
+      error: (err) => {
+        expect(err.status).toBe(401);
+      }
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/kpis?rango=ultimas24h`);
+    req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
   });
 
   it('debe retornar KPIs de contingencia si la API falla con error HTTP 500', () => {
@@ -145,7 +157,7 @@ describe('ReportesService', () => {
     req.flush(mockRendimiento);
   });
 
-  it('debe retornar rendimiento de couriers de contingencia ante error', () => {
+  it('debe retornar rendimiento de couriers de contingencia ante error 404', () => {
     service.obtenerRendimientoCouriers().subscribe(couriers => {
       expect(couriers.length).toBeGreaterThan(0);
       expect(couriers[0].usuarioRol).toBeDefined();

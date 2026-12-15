@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { signal, WritableSignal } from '@angular/core';
 import { MsalBroadcastService } from '@azure/msal-angular';
 import { InteractionStatus } from '@azure/msal-browser';
@@ -14,13 +14,16 @@ describe('Login', () => {
   let mockAuthService: any;
   let inProgressSubject: BehaviorSubject<InteractionStatus>;
   let mockAutenticado: WritableSignal<boolean>;
+  let paramRetorno: string | null = null;
 
   beforeEach(() => {
     inProgressSubject = new BehaviorSubject<InteractionStatus>(InteractionStatus.Startup);
     mockAutenticado = signal(false);
+    paramRetorno = null;
 
     mockRouter = {
-      navigate: jasmine.createSpy('navigate')
+      navigate: jasmine.createSpy('navigate'),
+      navigateByUrl: jasmine.createSpy('navigateByUrl')
     };
 
     mockAuthService = {
@@ -37,6 +40,16 @@ describe('Login', () => {
           }
         },
         { provide: Router, useValue: mockRouter },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: (key: string) => key === 'returnUrl' ? paramRetorno : null
+              }
+            }
+          }
+        },
         { provide: AuthService, useValue: mockAuthService },
         {
           provide: MsalBroadcastService,
@@ -53,8 +66,17 @@ describe('Login', () => {
     fixture = TestBed.createComponent(Login);
     fixture.detectChanges();
 
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard']);
+    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/dashboard');
     expect(mockAuthService.iniciarSesion).not.toHaveBeenCalled();
+  });
+
+  it('debe redirigir a returnUrl si la sesion ya esta activa y existe returnUrl', () => {
+    mockAutenticado.set(true);
+    paramRetorno = '/envios';
+    fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+
+    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/envios');
   });
 
   it('debe solicitar el inicio de sesión cuando el estado de interacción MSAL sea None', () => {
@@ -67,7 +89,7 @@ describe('Login', () => {
     inProgressSubject.next(InteractionStatus.None);
 
     expect(mockAuthService.iniciarSesion).toHaveBeenCalledTimes(1);
-    expect(mockRouter.navigate).not.toHaveBeenCalled();
+    expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('debe permitir iniciar sesión manualmente mediante el botón de acceso', () => {

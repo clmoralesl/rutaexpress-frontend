@@ -1,6 +1,6 @@
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+﻿import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { obtenerApiUrl } from '../config/config-ejecucion';
 
 export interface EventoAuditoria {
@@ -229,19 +229,9 @@ export class AuditoriaService {
 
   constructor(private readonly http: HttpClient) {}
 
-  private getHeaders(): HttpHeaders {
-    let headers = new HttpHeaders();
-    if (typeof window !== 'undefined') {
-      const token = sessionStorage.getItem('access_token');
-      if (token) {
-        headers = headers.set('Authorization', `Bearer ${token}`);
-      }
-    }
-    return headers;
-  }
-
   /**
    * Consulta el flujo paginado de eventos de auditoria con filtros opcionales.
+   * La autenticacion HTTP es gestionada por MsalInterceptor.
    */
   listarEventos(filtros?: FiltrosConsultaAuditoria): Observable<PaginaAuditoria> {
     let params = new HttpParams();
@@ -255,10 +245,7 @@ export class AuditoriaService {
       if (filtros.size !== undefined) params = params.set('size', filtros.size.toString());
     }
 
-    return this.http.get<PaginaAuditoria>(`${this.baseUrl}/eventos`, {
-      headers: this.getHeaders(),
-      params
-    }).pipe(
+    return this.http.get<PaginaAuditoria>(`${this.baseUrl}/eventos`, { params }).pipe(
       map(pagina => {
         if (pagina && pagina.content && pagina.content.length > 0) {
           this.origenDatosActual = 'ORACLE_DB';
@@ -267,7 +254,10 @@ export class AuditoriaService {
         this.origenDatosActual = 'CONTINGENCIA';
         return this.filtrarContingenciaPaginada(filtros);
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         this.origenDatosActual = 'CONTINGENCIA';
         return of(this.filtrarContingenciaPaginada(filtros));
       })
@@ -278,14 +268,15 @@ export class AuditoriaService {
    * Obtiene la linea de tiempo cronologica inmutable de un envio especifico.
    */
   obtenerTimelinePorEnvio(envioId: number): Observable<TimelineEnvio> {
-    return this.http.get<TimelineEnvio>(`${this.baseUrl}/envios/${envioId}`, {
-      headers: this.getHeaders()
-    }).pipe(
+    return this.http.get<TimelineEnvio>(`${this.baseUrl}/envios/${envioId}`).pipe(
       map(timeline => {
         this.origenDatosActual = 'ORACLE_DB';
         return timeline;
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         this.origenDatosActual = 'CONTINGENCIA';
         return of(this.obtenerTimelineContingencia(envioId));
       })
@@ -300,10 +291,7 @@ export class AuditoriaService {
     const params = new HttpParams()
       .set('codigoSeguimiento', codigoSeguimiento.trim())
       .set('size', '1');
-    return this.http.get<PaginaAuditoria>(`${this.baseUrl}/eventos`, {
-      headers: this.getHeaders(),
-      params
-    }).pipe(
+    return this.http.get<PaginaAuditoria>(`${this.baseUrl}/eventos`, { params }).pipe(
       map(pagina => (pagina?.content?.length ? pagina.content[0].envioId : null))
     );
   }
@@ -314,10 +302,7 @@ export class AuditoriaService {
    */
   obtenerTimelinePorEnvioYCodigo(envioId: number, codigoSeguimiento: string): Observable<TimelineEnvio> {
     const params = new HttpParams().set('codigoSeguimiento', codigoSeguimiento.trim());
-    return this.http.get<TimelineEnvio>(`${this.baseUrl}/envios/${envioId}`, {
-      headers: this.getHeaders(),
-      params
-    }).pipe(
+    return this.http.get<TimelineEnvio>(`${this.baseUrl}/envios/${envioId}`, { params }).pipe(
       map(timeline => {
         this.origenDatosActual = 'ORACLE_DB';
         return timeline;

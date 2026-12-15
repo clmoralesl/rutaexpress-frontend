@@ -1,7 +1,7 @@
-
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { MsalService } from '@azure/msal-angular';
+import { validarUrlRetorno } from './url-retorno.util';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -14,36 +14,88 @@ export class AuthService {
     private readonly router: Router
   ) {}
 
-  iniciarSesion(): void {
+  iniciarSesion(urlRetorno?: string): void {
+    if (typeof window !== 'undefined' && urlRetorno && validarUrlRetorno(urlRetorno)) {
+      sessionStorage.setItem('rutaexpress_url_retorno', urlRetorno);
+    }
+
     this.msalService.loginRedirect({
       scopes: environment.azure.scopes
     }).subscribe();
   }
 
   obtenerNombreUsuario(): string {
-    const cuenta = this.msalService.instance.getActiveAccount();
+    const cuenta =
+      this.msalService.instance.getActiveAccount() ??
+      this.msalService.instance.getAllAccounts()[0] ??
+      null;
 
     return cuenta?.name ?? cuenta?.username ?? 'Usuario';
   }
 
-  obtenerRoles(): string[] {
-    const token = sessionStorage.getItem('access_token');
+  private rolesApi: string[] = [];
+  private cuentaRoles: string | null = null;
+  private versionRoles = 0;
 
-    if (!token) {
-      return [];
-    }
+  limpiarRoles(): void {
+    this.versionRoles++;
+    this.rolesApi = [];
+    this.cuentaRoles = null;
+  }
+
+  async cargarRoles(): Promise<void> {
+    this.limpiarRoles();
+
+    const version = this.versionRoles;
+    const cuenta = this.msalService.instance.getActiveAccount();
+
+    if (!cuenta) return;
 
     try {
-      const payloadBase64 = token.split('.')[1]
+      const resultado = await this.msalService.instance.acquireTokenSilent({
+        account: cuenta,
+        scopes: environment.azure.scopes
+      });
+
+      if (
+        version !== this.versionRoles ||
+        cuenta.homeAccountId !==
+          this.msalService.instance.getActiveAccount()?.homeAccountId
+      ) {
+        return;
+      }
+
+      const partes = resultado.accessToken.split('.');
+      if (partes.length !== 3) return;
+
+      const payload = partes[1]
         .replace(/-/g, '+')
         .replace(/_/g, '/');
 
-      const payload = JSON.parse(atob(payloadBase64));
+      const claims = JSON.parse(atob(payload));
 
-      return payload.roles ?? [];
+      this.rolesApi = Array.isArray(claims.roles)
+        ? claims.roles
+            .filter((rol: unknown) => typeof rol === 'string')
+            .map((rol: string) => rol.replace(/^ROLE_/, ''))
+        : [];
+
+      this.cuentaRoles = cuenta.homeAccountId;
     } catch {
+      if (version === this.versionRoles) {
+        this.limpiarRoles();
+      }
+    }
+  }
+
+  obtenerRoles(): string[] {
+    const cuenta = this.msalService.instance.getActiveAccount();
+
+    if (!cuenta || cuenta.homeAccountId !== this.cuentaRoles) {
       return [];
     }
+
+    return [...this.rolesApi];
   }
 
   obtenerRolActivo(): string {
@@ -61,7 +113,13 @@ export class AuthService {
   }
 
   cerrarSesion(): void {
-    sessionStorage.removeItem('access_token');
+    this.limpiarRoles();
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('rutaexpress_url_retorno');
+      sessionStorage.removeItem('rutaexpress_login_completado');
+      sessionStorage.removeItem('access_token');
+      sessionStorage.removeItem('rutaexpress_ultimo_intento_401');
+    }
 
     this.msalService.logoutRedirect({
       postLogoutRedirectUri: typeof window !== 'undefined' ? (window.location.origin + '/') : environment.azure.redirectUri

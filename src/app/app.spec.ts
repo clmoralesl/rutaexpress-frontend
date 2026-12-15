@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { ViewportScroller } from '@angular/common';
 import { App } from './app';
@@ -7,6 +7,8 @@ import { SesionService } from './core/auth/sesion.service';
 import { inicializarOffsetScroll } from './app.config';
 
 describe('App', () => {
+  let router: Router;
+
   const fakeSesionService = {
     autenticado: signal(false),
     nombreUsuario: signal('Usuario'),
@@ -18,6 +20,11 @@ describe('App', () => {
   };
 
   beforeEach(async () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('rutaexpress_login_completado');
+      sessionStorage.removeItem('rutaexpress_url_retorno');
+    }
+
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -25,12 +32,57 @@ describe('App', () => {
         { provide: SesionService, useValue: fakeSesionService }
       ]
     }).compileComponents();
+
+    router = TestBed.inject(Router);
+    spyOn(router, 'navigate');
+    spyOn(router, 'navigateByUrl');
+  });
+
+  afterEach(() => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('rutaexpress_login_completado');
+      sessionStorage.removeItem('rutaexpress_url_retorno');
+    }
   });
 
   it('debe crearse correctamente', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  describe('Navegacion de retorno tras login (Criterio 5)', () => {
+    it('debe navegar a la URL solicitada originalmente cuando existe rutaexpress_url_retorno', () => {
+      sessionStorage.setItem('rutaexpress_login_completado', 'true');
+      sessionStorage.setItem('rutaexpress_url_retorno', '/envios');
+
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/envios');
+      expect(sessionStorage.getItem('rutaexpress_login_completado')).toBeNull();
+      expect(sessionStorage.getItem('rutaexpress_url_retorno')).toBeNull();
+    });
+
+    it('debe navegar a /dashboard si no hay urlRetorno almacenada', () => {
+      sessionStorage.setItem('rutaexpress_login_completado', 'true');
+
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+      expect(sessionStorage.getItem('rutaexpress_login_completado')).toBeNull();
+    });
+
+    it('debe navegar a /dashboard como fallback si urlRetorno era /login', () => {
+      sessionStorage.setItem('rutaexpress_login_completado', 'true');
+      sessionStorage.setItem('rutaexpress_url_retorno', '/login');
+
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    });
   });
 
   describe('inicializarOffsetScroll', () => {

@@ -1,6 +1,6 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { obtenerApiUrl } from '../config/config-ejecucion';
 
 export interface ServicioCatalogo {
@@ -44,6 +44,7 @@ export interface ActualizarServicioDto {
 export class CatalogoService {
 
   private readonly apiUrl = `${obtenerApiUrl()}/api/bff/catalogo/servicios`;
+
 
   // Catalogo de contingencia inicial para ejecucion resiliente offline o en entornos de prueba
   private serviciosLocales: ServicioCatalogo[] = [
@@ -114,22 +115,12 @@ export class CatalogoService {
     return JSON.parse(JSON.stringify(this.serviciosLocales));
   }
 
-  private getHeaders(): HttpHeaders {
-    let headers = new HttpHeaders();
-    if (typeof window !== 'undefined') {
-      const token = sessionStorage.getItem('access_token');
-      if (token) {
-        headers = headers.set('Authorization', `Bearer ${token}`);
-      }
-    }
-    return headers;
-  }
-
   /**
    * Consulta el listado de servicios del catalogo a traves del BFF con respaldo local.
+   * La autenticacion HTTP es gestionada transparentemente por MsalInterceptor.
    */
   listarServicios(): Observable<ServicioCatalogo[]> {
-    return this.http.get<ServicioCatalogo[]>(this.apiUrl, { headers: this.getHeaders() }).pipe(
+    return this.http.get<ServicioCatalogo[]>(this.apiUrl).pipe(
       map(servicios => {
         if (servicios && Array.isArray(servicios) && servicios.length > 0) {
           this.serviciosLocales = servicios;
@@ -137,7 +128,11 @@ export class CatalogoService {
         }
         return this.obtenerServiciosContingencia();
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        // No ocultar errores de autorizacion ni token expirado mediante contingencia
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         return of(this.obtenerServiciosContingencia());
       })
     );
@@ -147,8 +142,13 @@ export class CatalogoService {
    * Obtiene el detalle de un servicio por su identificador.
    */
   obtenerPorId(id: number): Observable<ServicioCatalogo | undefined> {
-    return this.http.get<ServicioCatalogo>(`${this.apiUrl}/${id}`, { headers: this.getHeaders() }).pipe(
-      catchError(() => of(this.serviciosLocales.find(s => s.id === id)))
+    return this.http.get<ServicioCatalogo>(`${this.apiUrl}/${id}`).pipe(
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
+        return of(this.serviciosLocales.find(s => s.id === id));
+      })
     );
   }
 
@@ -156,12 +156,15 @@ export class CatalogoService {
    * Registra un nuevo servicio en el catalogo logistico.
    */
   crearServicio(dto: CrearServicioDto): Observable<ServicioCatalogo> {
-    return this.http.post<ServicioCatalogo>(this.apiUrl, dto, { headers: this.getHeaders() }).pipe(
+    return this.http.post<ServicioCatalogo>(this.apiUrl, dto).pipe(
       map(nuevo => {
         this.serviciosLocales.push(nuevo);
         return nuevo;
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         const nuevoLocal: ServicioCatalogo = {
           id: this.serviciosLocales.length > 0 ? Math.max(...this.serviciosLocales.map(s => s.id)) + 1 : 1,
           codigo: dto.codigo.trim().toUpperCase(),
@@ -186,7 +189,7 @@ export class CatalogoService {
    * Actualiza tarifas o capacidad de un servicio existente.
    */
   actualizarServicio(id: number, dto: ActualizarServicioDto): Observable<ServicioCatalogo> {
-    return this.http.put<ServicioCatalogo>(`${this.apiUrl}/${id}`, dto, { headers: this.getHeaders() }).pipe(
+    return this.http.put<ServicioCatalogo>(`${this.apiUrl}/${id}`, dto).pipe(
       map(actualizado => {
         const index = this.serviciosLocales.findIndex(s => s.id === id);
         if (index !== -1) {
@@ -194,7 +197,10 @@ export class CatalogoService {
         }
         return actualizado;
       }),
-      catchError(() => {
+      catchError((err: HttpErrorResponse) => {
+        if (err?.status === 401 || err?.status === 403) {
+          return throwError(() => err);
+        }
         const servicioExistente = this.serviciosLocales.find(s => s.id === id);
         if (servicioExistente) {
           if (dto.nombre !== undefined) servicioExistente.nombre = dto.nombre.trim();

@@ -145,14 +145,26 @@ describe('AuditoriaService', () => {
     req.flush(mockPagina);
   });
 
-  it('debe incluir cabecera Authorization Bearer si existe token en sessionStorage', () => {
+  it('no debe inyectar manualmente cabecera Authorization desde sessionStorage (confia en MsalInterceptor)', () => {
     sessionStorage.setItem('access_token', 'test-jwt-token-12345');
 
     service.listarEventos().subscribe();
 
     const req = httpMock.expectOne(`${baseUrl}/eventos`);
-    expect(req.request.headers.get('Authorization')).toBe('Bearer test-jwt-token-12345');
+    expect(req.request.headers.has('Authorization')).toBeFalse();
     req.flush(mockPagina);
+  });
+
+  it('no debe ocultar errores 401 o 403 con datos de contingencia en listarEventos', () => {
+    service.listarEventos().subscribe({
+      next: () => fail('No debe retornar contingencia ante error 401'),
+      error: (err) => {
+        expect(err.status).toBe(401);
+      }
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/eventos`);
+    req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
   });
 
   it('debe retornar datos de contingencia filtrados si la API REST falla con error HTTP 500', () => {
@@ -203,7 +215,7 @@ describe('AuditoriaService', () => {
     req.flush(mockTimeline);
   });
 
-  it('debe retornar timeline de contingencia si la API REST de timeline falla', () => {
+  it('debe retornar timeline de contingencia si la API REST de timeline falla con 500 o 503', () => {
     service.obtenerTimelinePorEnvio(4).subscribe(res => {
       expect(res).toBeTruthy();
       expect(res.envioId).toBe(4);
@@ -211,7 +223,7 @@ describe('AuditoriaService', () => {
     });
 
     const req = httpMock.expectOne(`${baseUrl}/envios/4`);
-    req.flush('No encontrado', { status: 404, statusText: 'Not Found' });
+    req.flush('Error interno', { status: 500, statusText: 'Internal Server Error' });
   });
 
   it('buscarEnvioIdPorCodigo envia codigoSeguimiento y size=1 a /eventos y devuelve el envioId', () => {

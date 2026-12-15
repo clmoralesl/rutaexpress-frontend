@@ -75,6 +75,7 @@ export class SesionService {
    * Delega el cierre de sesion hacia el proveedor de identidad configurado.
    */
   cerrarSesion(): void {
+    this.roles.set([]);
     this.authService.cerrarSesion();
   }
 
@@ -96,6 +97,18 @@ export class SesionService {
         ),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(() => this.actualizarEstado());
+      .subscribe(async (evento) => {
+        if (evento.eventType === EventType.LOGOUT_SUCCESS) {
+          this.authService.limpiarRoles();
+          this.actualizarEstado();
+          this.roles.set([]);
+          return;
+        }
+
+        const carga = this.authService.cargarRoles();
+        this.actualizarEstado();
+        await carga;
+        this.actualizarEstado();
+      });
   }
 }
