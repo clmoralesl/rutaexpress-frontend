@@ -231,4 +231,37 @@ describe('ReportesComponent', () => {
         .not.toHaveBeenCalled();
     });
   }
+
+  // ISSUE70_PERMISOS_PARCIALES
+  for (const rol of ['AUDITOR', 'OPERADOR']) {
+    it(`respeta los permisos parciales de ${rol}`, () => {
+      fixture.destroy();
+
+      authService.tieneRol.and.callFake(
+        (...roles: string[]) => roles.includes(rol)
+      );
+      authService.obtenerRolActivo.and.returnValue(rol);
+
+      reportesService.obtenerKpis.calls.reset();
+      reportesService.obtenerTopServicios.calls.reset();
+      reportesService.obtenerRendimientoCouriers.calls.reset();
+
+      fixture = TestBed.createComponent(ReportesComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      expect(reportesService.obtenerKpis).toHaveBeenCalled();
+
+      if (rol === 'OPERADOR') {
+        expect(reportesService.obtenerTopServicios).toHaveBeenCalled();
+      } else {
+        expect(reportesService.obtenerTopServicios).not.toHaveBeenCalled();
+        expect(component.topServicios()).toEqual([]);
+      }
+
+      expect(reportesService.obtenerRendimientoCouriers).not.toHaveBeenCalled();
+      expect(component.rendimientoCouriers()).toEqual([]);
+    });
+  }
+
 });

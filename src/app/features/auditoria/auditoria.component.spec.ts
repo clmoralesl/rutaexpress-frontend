@@ -412,4 +412,37 @@ describe('AuditoriaComponent', () => {
     const primerDetalle = component.obtenerClavesDetalle(primerEvento)[0];
     expect(texto).toContain(primerDetalle.etiqueta);
   });
+
+  // ISSUE70_PERMISOS_PARCIALES
+  for (const rol of ['OPERADOR', 'DESPACHADOR']) {
+    it(`permite trazabilidad individual pero no flujo global a ${rol}`, () => {
+      fixture.destroy();
+
+      authService.tieneRol.and.callFake(
+        (...roles: string[]) => roles.includes(rol)
+      );
+      authService.obtenerRolActivo.and.returnValue(rol);
+
+      auditoriaService.listarEventos.calls.reset();
+      auditoriaService.obtenerTimelinePorEnvio.calls.reset();
+
+      fixture = TestBed.createComponent(AuditoriaComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      expect(auditoriaService.listarEventos).not.toHaveBeenCalled();
+
+      component.cargarEventos(0);
+      expect(auditoriaService.listarEventos).not.toHaveBeenCalled();
+
+      component.inspeccionarEnvio(4);
+      expect(auditoriaService.obtenerTimelinePorEnvio).toHaveBeenCalledWith(4);
+      expect(component.timelineEnvio()).toEqual(mockTimelineEnvio4);
+
+      component.volverAlFlujoGlobal();
+      expect(auditoriaService.listarEventos).not.toHaveBeenCalled();
+      expect(component.modoVista()).toBe('ENVIO');
+    });
+  }
+
 });
