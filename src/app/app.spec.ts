@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ViewportScroller } from '@angular/common';
 import { App } from './app';
 import { SesionService } from './core/auth/sesion.service';
+import { AvisosEnvioService } from './core/services/avisos-envio.service';
 import { inicializarOffsetScroll } from './app.config';
 
 describe('App', () => {
@@ -29,7 +30,11 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter([]),
-        { provide: SesionService, useValue: fakeSesionService }
+        { provide: SesionService, useValue: fakeSesionService },
+        {
+          provide: AvisosEnvioService,
+          useValue: { visibles: signal([]), restantes: signal(0), cerrar: () => {} }
+        }
       ]
     }).compileComponents();
 
