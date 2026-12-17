@@ -2,12 +2,13 @@ import { Component, OnInit, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { validarUrlRetorno } from './core/auth/url-retorno.util';
 import { ToastComponent } from './shared/feedback/toast.component';
+import { AvisosEnvioComponent } from './shared/components/avisos-envio/avisos-envio.component';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, ToastComponent, NavbarComponent],
+  imports: [RouterOutlet, ToastComponent, NavbarComponent, AvisosEnvioComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })

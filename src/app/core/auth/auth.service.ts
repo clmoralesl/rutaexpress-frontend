@@ -5,6 +5,8 @@ import { MsalService } from '@azure/msal-angular';
 import { validarUrlRetorno } from './url-retorno.util';
 import { environment } from '../../../environments/environment';
 
+export const CLAVE_AVISOS_ENVIO = 'rutaexpress_avisos_envio';
+
 @Injectable({
   providedIn: 'root'
 })
@@ -129,6 +131,7 @@ export class AuthService {
       sessionStorage.removeItem('rutaexpress_login_completado');
       sessionStorage.removeItem('access_token');
       sessionStorage.removeItem('rutaexpress_ultimo_intento_401');
+      sessionStorage.removeItem(CLAVE_AVISOS_ENVIO);
       sessionStorage.setItem('rutaexpress_sesion_cerrada', 'true');
     }
 

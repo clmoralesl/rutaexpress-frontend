@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AperturaEnvioService } from '../../core/services/apertura-envio.service';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -68,6 +70,8 @@ export class Shipments implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly apertura = inject(AperturaEnvioService);
+  private readonly destroyRef = inject(DestroyRef);
 
   envios: Envio[] = [];
   regiones: Region[] = [];
@@ -151,6 +155,19 @@ export class Shipments implements OnInit {
     this.configurarValidacionRemitenteEmail();
     this.cargarCatalogos();
     this.aplicarParametroEstado();
+    this.cargarEnvios();
+    this.apertura.solicitudes$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.abrirDetalleSolicitado());
+  }
+
+  /** El envio avisado puede no estar en la lista actual: se quitan los filtros y se vuelve a cargar. */
+  private abrirDetalleSolicitado(): void {
+    this.estado = '';
+    this.fechaDesde = '';
+    this.fechaHasta = '';
+    this.parametroDetalleResuelto = false;
+    this.recargaDetalle++;
     this.cargarEnvios();
   }
 

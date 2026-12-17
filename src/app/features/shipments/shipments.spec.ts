@@ -1,3 +1,4 @@
+import { AperturaEnvioService } from '../../core/services/apertura-envio.service';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError, Subject } from 'rxjs';
@@ -984,5 +985,20 @@ describe('Shipments parametro ?detalle=', () => {
       expect(fixture.debugElement.query(By.css('app-detalle-envio'))).toBeNull();
       expect(notificationServiceMock.warning).toHaveBeenCalledOnceWith(jasmine.stringContaining(codigoInvalido));
     }
+  });
+
+  it('unaSolicitudDeAperturaQuitaFiltrosYAbreElDetalle (issue #152)', () => {
+    mockParams = convertToParamMap({ estado: 'CANCELADO' });
+    fixture = TestBed.createComponent(Shipments);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(component.envioDetalle).toBeNull();
+
+    enviosServiceMock.listar.calls.reset();
+    mockParams = convertToParamMap({ detalle: 'RTX-2026-000002' });
+    TestBed.inject(AperturaEnvioService).solicitar();
+
+    expect(enviosServiceMock.listar).toHaveBeenCalledOnceWith(jasmine.objectContaining({ estado: undefined }));
+    expect(component.envioDetalle?.codigoSeguimiento).toBe('RTX-2026-000002');
   });
 });
